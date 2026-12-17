@@ -2,55 +2,431 @@
     ViewData["Title"] = "تسجيل الدخول";
     var errorMsg = ViewBag.ErrorMessage as string ?? ViewBag.Error as string;
     var savedEmail = ViewBag.Email as string ?? "";
+    var hasLoginError = !string.IsNullOrWhiteSpace(errorMsg) || !ViewData.ModelState.IsValid;
+    var isLoginSuccess = ViewBag.LoginSuccess is true;
+    var redirectUrl = ViewBag.RedirectUrl as string ?? Url.Action("Index", "Home") ?? "/";
 }
 
 <div class="row justify-content-center align-items-center" style="min-height: 72vh;" dir="rtl">
     <div class="col-md-6 col-lg-5">
-        <div class="card border-0 shadow-lg" style="border-radius: 18px !important;">
+        <div class="card border-0 shadow-lg sb-auth-card @(hasLoginError ? "has-server-error" : "") @(isLoginSuccess ? "is-login-success" : "")"
+             id="sbLoginCard"
+             data-login-success="@(isLoginSuccess ? "true" : "false")"
+             data-redirect-url="@redirectUrl"
+             style="border-radius: 18px !important; overflow: hidden;">
+            <div class="sb-auth-top-bar" id="sbTopProgressBar"></div>
+
             <div class="text-center text-white p-4" style="background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 60%, #0D9488 100%);">
-                <div class="mb-2" style="font-size: 2.4rem;">🎓</div>
+                <div class="mb-2 sb-brand-icon" id="sbBrandIcon" style="font-size: 2.6rem;">🎓</div>
                 <h3 class="text-white mb-1 fw-bold">منصة StepByStep</h3>
                 <p class="mb-0 small opacity-75">بوابة المعلمين والطلاب وأولياء الأمور</p>
             </div>
 
             <div class="card-body p-4 p-md-5">
-                <h5 class="text-center mb-4 fw-bold text-secondary">تسجيل الدخول إلى حسابك</h5>
-
-                @if (!string.IsNullOrWhiteSpace(errorMsg) || !ViewData.ModelState.IsValid)
+                @if (isLoginSuccess)
                 {
-                    <div class="alert alert-danger mb-3" role="alert">
-                        @if (!string.IsNullOrWhiteSpace(errorMsg))
-                        {
-                            <div>@errorMsg</div>
-                        }
-                        else
-                        {
-                            @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
-                            {
-                                <div>@error.ErrorMessage</div>
-                            }
-                        }
+                    <div class="text-center py-4 sb-success-box" id="sbSuccessBox">
+                        <div class="sb-check-circle mx-auto mb-3">
+                            <svg viewBox="0 0 52 52" class="sb-checkmark">
+                                <circle class="sb-checkmark-circle" cx="26" cy="26" r="24" fill="none" />
+                                <path class="sb-checkmark-check" fill="none" d="M14 27l7 7 17-17" />
+                            </svg>
+                        </div>
+                        <h4 class="fw-bold mb-1" style="color: #0D9488;">تم تسجيل الدخول بنجاح!</h4>
+                        <p class="text-muted small mb-0">جاري تحويلك إلى صفحتك...</p>
                     </div>
                 }
+                else
+                {
+                    <h5 class="text-center mb-4 fw-bold text-secondary">تسجيل الدخول إلى حسابك</h5>
 
-                <form asp-action="Login" method="post">
-                    @Html.AntiForgeryToken()
+                    @if (hasLoginError)
+                    {
+                        <div class="alert alert-danger mb-3 sb-error-alert" id="sbErrorAlert" role="alert">
+                            @if (!string.IsNullOrWhiteSpace(errorMsg))
+                            {
+                                <div>@errorMsg</div>
+                            }
+                            else
+                            {
+                                @foreach (var error in ViewData.ModelState.Values.SelectMany(v => v.Errors))
+                                {
+                                    <div>@error.ErrorMessage</div>
+                                }
+                            }
+                        </div>
+                    }
 
-                    <div class="mb-3">
-                        <label class="form-label">البريد الإلكتروني</label>
-                        <input type="email" name="email" value="@savedEmail" class="form-control form-control-lg" placeholder="name@school.com" required />
-                    </div>
+                    <form asp-action="Login" method="post" id="sbLoginForm">
+                        @Html.AntiForgeryToken()
 
-                    <div class="mb-4">
-                        <label class="form-label">كلمة المرور</label>
-                        <input type="password" name="password" class="form-control form-control-lg" placeholder="••••••••" required />
-                    </div>
+                        <div class="mb-3">
+                            <label class="form-label">البريد الإلكتروني</label>
+                            <input type="email" name="email" value="@savedEmail" class="form-control form-control-lg sb-clean-input" placeholder="name@school.com" required />
+                        </div>
 
-                    <div class="d-grid">
-                        <button type="submit" class="btn btn-primary btn-lg fw-bold">دخول إلى المنصة</button>
-                    </div>
-                </form>
+                        <div class="mb-4" id="sbLoginPwGroup">
+                            <label class="form-label">كلمة المرور</label>
+                            <div class="position-relative" id="sbLoginPwBox">
+                                <input type="password" id="sbLoginPasswordInput" name="password" class="form-control form-control-lg sb-clean-input" style="padding-left: 44px;" placeholder="••••••••" autocomplete="current-password" required />
+                                <button type="button" class="sb-eye-btn" id="sbLoginPwEye" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+                                <div class="sb-pw-underline" id="sbPwUnderline"></div>
+                            </div>
+                            <div id="sbLoginPwNote" class="sb-pw-note">أدخل كلمة المرور للمتابعة.</div>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" id="sbLoginSubmitBtn" class="btn btn-primary btn-lg fw-bold sb-submit-btn">
+                                <span class="sb-spinner" id="sbLoginSpinner" aria-hidden="true"></span>
+                                <span id="sbLoginBtnLabel">دخول إلى المنصة</span>
+                            </button>
+                        </div>
+                    </form>
+                }
             </div>
         </div>
     </div>
 </div>
+
+<style>
+    .sb-auth-card {
+        position: relative;
+        transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
+    }
+
+        /* حركة الدخول أثناء التحقق */
+        .sb-auth-card.is-authenticating {
+            transform: translateY(-10px) scale(1.025);
+            box-shadow: 0 1.8rem 3.5rem rgba(13, 148, 136, 0.35), 0 0 0 3px rgba(45, 212, 191, 0.4) !important;
+        }
+
+    .sb-auth-top-bar {
+        height: 6px;
+        width: 0%;
+        background: linear-gradient(90deg, #38bdf8, #2dd4bf, #34d399, #2563EB);
+        background-size: 200% 100%;
+        transition: width 1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sb-auth-card.is-authenticating .sb-auth-top-bar {
+        width: 100%;
+        animation: sbBarShimmer 1s linear infinite;
+    }
+
+    @@keyframes sbBarShimmer {
+        0% {
+            background-position: 200% 0;
+        }
+
+        100% {
+            background-position: 0% 0;
+        }
+    }
+
+    .sb-brand-icon {
+        display: inline-block;
+        transition: transform 0.35s ease;
+    }
+
+    .sb-auth-card.is-authenticating .sb-brand-icon {
+        animation: sbIconCelebrate 0.55s ease-in-out infinite alternate;
+    }
+
+    @@keyframes sbIconCelebrate {
+        from {
+            transform: translateY(0) scale(1) rotate(-6deg);
+        }
+
+        to {
+            transform: translateY(-10px) scale(1.22) rotate(6deg);
+        }
+    }
+
+    /* حركة القبول (علامة صح + توهج تيل/زمردي) */
+    .sb-auth-card.is-login-success {
+        transform: translateY(-6px) scale(1.02);
+        box-shadow: 0 1.6rem 3.5rem rgba(13, 148, 136, 0.35), 0 0 0 3px rgba(16, 185, 129, 0.45) !important;
+    }
+
+        .sb-auth-card.is-login-success .sb-auth-top-bar {
+            width: 100%;
+            background: linear-gradient(90deg, #0D9488, #10B981, #34D399);
+        }
+
+    .sb-success-box {
+        animation: sbSuccessFade 0.45s ease;
+    }
+
+    .sb-check-circle {
+        width: 78px;
+        height: 78px;
+    }
+
+    .sb-checkmark {
+        width: 78px;
+        height: 78px;
+        border-radius: 50%;
+        display: block;
+        stroke-width: 3.5;
+        stroke: #0D9488;
+        stroke-miterlimit: 10;
+    }
+
+    .sb-checkmark-circle {
+        stroke-dasharray: 166;
+        stroke-dashoffset: 166;
+        stroke: #10B981;
+        animation: sbStroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+    }
+
+    .sb-checkmark-check {
+        transform-origin: 50% 50%;
+        stroke-dasharray: 48;
+        stroke-dashoffset: 48;
+        stroke: #0D9488;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        animation: sbStroke 0.4s cubic-bezier(0.65, 0, 0.45, 1) 0.45s forwards;
+    }
+
+    @@keyframes sbStroke {
+        100% {
+            stroke-dashoffset: 0;
+        }
+    }
+
+    @@keyframes sbSuccessFade {
+        0% {
+            opacity: 0;
+            transform: scale(0.92);
+        }
+
+        100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    /* حركة الرفض (عند رجوع خطأ من السيرفر) */
+    .sb-auth-card.has-server-error {
+        animation: sbCardShake 0.75s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+        box-shadow: 0 1.25rem 2.8rem rgba(225, 29, 72, 0.25), 0 0 0 2px rgba(225, 29, 72, 0.35) !important;
+    }
+
+        .sb-auth-card.has-server-error .sb-auth-top-bar {
+            width: 100%;
+            background: linear-gradient(90deg, #f43f5e, #fb923c, #e11d48);
+        }
+
+        .sb-auth-card.has-server-error .sb-clean-input[type="password"] {
+            border-color: #e11d48;
+            background-color: #fff1f2;
+            box-shadow: 0 0 0 0.22rem rgba(225, 29, 72, 0.16);
+        }
+
+    .sb-error-alert {
+        border-radius: 12px;
+        font-weight: 600;
+        border: none;
+        border-right: 4px solid #e11d48;
+        background-color: #fff1f2;
+        color: #9f1239;
+        animation: sbAlertPop 0.45s ease;
+    }
+
+    @@keyframes sbCardShake {
+        0%, 100% {
+            transform: translateX(0);
+        }
+
+        12%, 36%, 60%, 84% {
+            transform: translateX(-14px);
+        }
+
+        24%, 48%, 72% {
+            transform: translateX(14px);
+        }
+    }
+
+    @@keyframes sbAlertPop {
+        0% {
+            opacity: 0;
+            transform: translateY(-8px) scale(0.96);
+        }
+
+        100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .sb-clean-input {
+        border-radius: 10px;
+        border-color: #cbd5e1;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+    }
+
+        .sb-clean-input:focus {
+            border-color: #2563EB;
+            box-shadow: 0 0 0 0.22rem rgba(37, 99, 235, 0.16);
+        }
+
+    .sb-eye-btn {
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: none;
+        background: transparent;
+        color: #64748b;
+        cursor: pointer;
+        font-size: 1.05rem;
+        padding: 0 4px;
+        z-index: 3;
+        transition: color 0.2s ease, transform 0.2s ease;
+    }
+
+        .sb-eye-btn:hover {
+            color: #0D9488;
+            transform: translateY(-50%) scale(1.15);
+        }
+
+    .sb-pw-underline {
+        position: absolute;
+        bottom: 0;
+        right: 10px;
+        left: 10px;
+        height: 3.5px;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #2563EB, #0D9488);
+        transform: scaleX(0);
+        transform-origin: right center;
+        transition: transform 0.3s ease;
+        pointer-events: none;
+    }
+
+    #sbLoginPasswordInput:focus ~ .sb-pw-underline {
+        transform: scaleX(1);
+    }
+
+    .sb-pw-note {
+        margin-top: 8px;
+        font-size: 0.86rem;
+        color: #64748b;
+        min-height: 20px;
+        transition: color 0.25s ease;
+    }
+
+        .sb-pw-note.is-ready {
+            color: #0D9488;
+            font-weight: 600;
+        }
+
+    .sb-submit-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 55%, #0D9488 100%);
+        border: none;
+        box-shadow: 0 8px 20px rgba(37, 99, 235, 0.24);
+        transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
+    }
+
+        .sb-submit-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px rgba(13, 148, 136, 0.32);
+            filter: brightness(1.05);
+        }
+
+        .sb-submit-btn:active:not(:disabled) {
+            transform: translateY(1px) scale(0.98);
+        }
+
+    .sb-spinner {
+        display: none;
+        width: 22px;
+        height: 22px;
+        border: 3px solid rgba(255, 255, 255, 0.35);
+        border-top-color: #ffffff;
+        border-radius: 50%;
+        animation: sbSpinnerRotate 0.6s linear infinite;
+    }
+
+    .sb-submit-btn.is-loading .sb-spinner {
+        display: inline-block;
+    }
+
+    @@keyframes sbSpinnerRotate {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+</style>
+
+<script>
+    (function () {
+        const card = document.getElementById("sbLoginCard");
+        if (!card) return;
+
+        const isSuccess = card.getAttribute("data-login-success") === "true";
+        const redirectUrl = card.getAttribute("data-redirect-url") || "/";
+
+        if (isSuccess) {
+            setTimeout(function () {
+                window.location.href = redirectUrl;
+            }, 1250);
+            return;
+        }
+
+        const input = document.getElementById("sbLoginPasswordInput");
+        const eye = document.getElementById("sbLoginPwEye");
+        const note = document.getElementById("sbLoginPwNote");
+        const form = document.getElementById("sbLoginForm");
+        const btn = document.getElementById("sbLoginSubmitBtn");
+        const btnLabel = document.getElementById("sbLoginBtnLabel");
+
+        if (!input || !form || !note) return;
+
+        if (eye) {
+            eye.addEventListener("click", function () {
+                input.type = (input.type === "password") ? "text" : "password";
+            });
+        }
+
+        input.addEventListener("input", function () {
+            if (input.value.trim().length > 0) {
+                note.textContent = "جاهزة للتحقق.";
+                note.className = "sb-pw-note is-ready";
+            } else {
+                note.textContent = "أدخل كلمة المرور للمتابعة.";
+                note.className = "sb-pw-note";
+            }
+        });
+
+        let isSubmitted = false;
+        form.addEventListener("submit", function (e) {
+            if (isSubmitted) return;
+            e.preventDefault();
+
+            card.classList.remove("has-server-error");
+            card.classList.add("is-authenticating");
+
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add("is-loading");
+            }
+            if (btnLabel) {
+                btnLabel.textContent = "جاري الدخول إلى المنصة...";
+            }
+
+            setTimeout(function () {
+                isSubmitted = true;
+                if (btn) btn.disabled = false;
+                form.submit();
+            }, 900);
+        });
+    })();
+</script>
+

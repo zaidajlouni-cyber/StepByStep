@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StepByStep.Helpers;
 using StepByStep.Models;
+using StepByStep.Services;
 
 namespace StepByStep.Controllers
 {
@@ -13,13 +14,14 @@ namespace StepByStep.Controllers
     public class AttendanceController : Controller
     {
         private readonly StepByStepDbContext _context;
+        private readonly NotificationService _notificationService;
 
-        public AttendanceController(StepByStepDbContext context)
+        public AttendanceController(StepByStepDbContext context, NotificationService notificationService)
         {
             _context = context;
+            _notificationService = notificationService;
         }
 
-        // GET: Attendance/Index
         [HttpGet]
         public async Task<IActionResult> Index(string? gradeLevel = null, DateOnly? date = null)
         {
@@ -64,7 +66,6 @@ namespace StepByStep.Controllers
             return View(students);
         }
 
-        // POST: Attendance/SaveAttendance
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveAttendance(string gradeLevel, DateOnly recordDate, List<int>? absentIds)
@@ -85,6 +86,8 @@ namespace StepByStep.Controllers
                 TempData["ErrorMessage"] = "يجب إضافة مادة واحدة على الأقل في النظام قبل تسجيل الحضور.";
                 return RedirectToAction(nameof(Index), new { gradeLevel, date = recordDate });
             }
+
+            var newlyAbsentStudentIds = new List<int>();
 
             foreach (var student in classStudents)
             {
@@ -112,10 +115,28 @@ namespace StepByStep.Controllers
                         HomeworkCompleted = false
                     });
                 }
+
+                if (!isPresent && student.StudentId > 0)
+                {
+                    newlyAbsentStudentIds.Add(student.StudentId);
+                }
             }
 
             await _context.SaveChangesAsync();
+
             var dateText = $"{recordDate.Year:0000}-{recordDate.Month:00}-{recordDate.Day:00}";
+
+            foreach (var studentId in newlyAbsentStudentIds.Distinct())
+            {
+                await _notificationService.NotifyStudentAndParentAsync(
+                    studentUserId: studentId,
+                    title: "تسجيل غياب",
+                    message: $"تم تسجيل غياب بتاريخ {dateText} للصف ({gradeLevel}).",
+                    type: "Absence",
+                    targetUrl: "/Notifications/Index"
+                );
+            }
+
             TempData["SuccessMessage"] = $"تم حفظ كشف الحضور والغياب للصف ({gradeLevel}) بتاريخ {dateText} بنجاح.";
 
             return RedirectToAction(nameof(Index), new { gradeLevel, date = recordDate });

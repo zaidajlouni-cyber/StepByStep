@@ -67,9 +67,10 @@ public partial class StepByStepDbContext : DbContext
             entity.HasKey(e => e.NotificationId).HasName("PK__Notifica__20CF2E32C3012057");
 
             entity.Property(e => e.NotificationId).HasColumnName("NotificationID");
+            entity.Property(e => e.UserId).HasColumnName("UserID");
+            entity.Property(e => e.ParentId).HasColumnName("ParentID");
             entity.Property(e => e.IsRead).HasDefaultValue(false);
             entity.Property(e => e.Message).HasMaxLength(500);
-            entity.Property(e => e.ParentId).HasColumnName("ParentID");
             entity.Property(e => e.SentAt)
                 .HasDefaultValueSql("(getdate())")
                 .HasColumnType("datetime");
@@ -78,6 +79,10 @@ public partial class StepByStepDbContext : DbContext
                 .HasForeignKey(d => d.ParentId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__Notificat__Paren__59FA5E80");
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull);
         });
 
         modelBuilder.Entity<Parent>(entity =>
@@ -232,4 +237,4 @@ public partial class StepByStepDbContext : DbContext
     }
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder);
-}
+} 

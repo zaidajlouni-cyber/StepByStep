@@ -3,15 +3,15 @@
     var parents = ViewBag.Parents as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
 }
 
-<div class="row justify-content-center mt-3" dir="rtl" style="text-align: right;">
+<div class="row justify-content-center mt-3" id="sbCreateUserContainer" dir="rtl" style="text-align: right;">
     <div class="col-md-8 col-lg-7">
-        <div class="card shadow-sm">
+        <div class="card shadow-sm" id="sbCreateUserCard">
             <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                 <strong>إضافة مستخدم جديد إلى المنصة</strong>
                 <a asp-action="Index" class="btn btn-sm btn-light text-primary fw-bold">رجوع للقائمة</a>
             </div>
             <div class="card-body p-4">
-                <form asp-action="Create" method="post">
+                <form asp-action="Create" method="post" id="sbCreateUserForm">
                     @Html.AntiForgeryToken()
 
                     <div class="mb-3">
@@ -36,7 +36,7 @@
                         </select>
                     </div>
 
-                    <!-- حقول خاصة بالطالب (الصف من الأول للثاني ثانوي + الشعبة + ولي الأمر) -->
+                    <!-- حقول خاصة بالطالب -->
                     <div id="studentFields" class="p-3 mb-3 border rounded bg-light" style="display: none;">
                         <h6 class="fw-bold text-primary mb-3">بيانات الطالب الدراسية</h6>
 
@@ -94,13 +94,21 @@
                         <input type="text" name="Specialization" class="form-control" placeholder="مثال: رياضيات، لغة عربية، علوم..." />
                     </div>
 
-                    <div class="mb-4">
+                    <!-- حقل كلمة المرور التفاعلي (مقلاع + نقاط + حلقة نجاح) -->
+                    <div class="mb-4" id="sbPasswordSection">
                         <label class="form-label fw-bold">كلمة المرور</label>
-                        <input type="text" name="PasswordHash" class="form-control" placeholder="أدخل كلمة المرور" required />
+                        <div class="sb-pw-wrapper" id="sbPwWrapper">
+                            <input type="password" id="sbPasswordInput" name="PasswordHash" class="form-control sb-pw-input" placeholder="أدخل كلمة المرور" autocomplete="new-password" required />
+                            <button type="button" class="sb-pw-eye" id="sbPwEye" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+                            <canvas id="sbThrowCanvas" class="sb-throw-canvas"></canvas>
+                        </div>
+                        <div id="sbPwStatus" class="sb-pw-status">15+ حرفًا أو 3 كلمات سهلة التذكر.</div>
                     </div>
 
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-success px-4">حفظ المستخدم</button>
+                        <button type="submit" id="sbSaveUserBtn" class="btn btn-success px-4">
+                            <span id="sbSaveBtnLabel">حفظ المستخدم</span>
+                        </button>
                         <a asp-action="Index" class="btn btn-outline-secondary">إلغاء</a>
                     </div>
                 </form>
@@ -108,6 +116,104 @@
         </div>
     </div>
 </div>
+
+<!-- طبقة التحميل الدائري وتوسع الدائرة الخضراء عند النجاح -->
+<div id="sbSuccessOverlay" class="sb-success-overlay" aria-hidden="true">
+    <canvas id="sbSuccessCanvas"></canvas>
+</div>
+
+<style>
+    .sb-pw-wrapper {
+        position: relative;
+        overflow: visible;
+    }
+
+    .sb-pw-input {
+        padding-left: 42px;
+        transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+        .sb-pw-input.is-pulled {
+            transform: translateY(14px);
+            border-color: #ef4444;
+            box-shadow: 0 0 0 0.2rem rgba(239, 68, 68, 0.2);
+        }
+
+    .sb-pw-eye {
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        font-size: 1rem;
+        opacity: 0.7;
+        z-index: 4;
+    }
+
+        .sb-pw-eye:hover {
+            opacity: 1;
+        }
+
+    .sb-throw-canvas {
+        display: none;
+        position: absolute;
+        left: -40px;
+        top: -28px;
+        width: calc(100% + 80px);
+        height: 190px;
+        pointer-events: none;
+        z-index: 15;
+    }
+
+        .sb-throw-canvas.is-playing {
+            display: block;
+        }
+
+    .sb-pw-status {
+        margin-top: 8px;
+        font-size: 0.86rem;
+        color: #6b7280;
+        min-height: 20px;
+    }
+
+        .sb-pw-status.is-warning {
+            color: #ea580c;
+            font-weight: 600;
+        }
+
+        .sb-pw-status.is-thrown {
+            color: #dc2626;
+            font-weight: 600;
+        }
+
+        .sb-pw-status.is-strong {
+            color: #16a34a;
+            font-weight: 600;
+        }
+
+    .sb-success-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.72);
+        backdrop-filter: blur(4px);
+        z-index: 9999;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .sb-success-overlay.is-open {
+            display: flex;
+        }
+
+    #sbSuccessCanvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+</style>
 
 <script>
     function toggleRoleFields() {
@@ -123,4 +229,247 @@
         document.getElementById("parentIdSelect").required = (role === "student");
         document.getElementById("gradeSelect").required = (role === "student");
     }
+
+    (function () {
+        const input = document.getElementById("sbPasswordInput");
+        const eye = document.getElementById("sbPwEye");
+        const throwCanvas = document.getElementById("sbThrowCanvas");
+        const statusEl = document.getElementById("sbPwStatus");
+        const form = document.getElementById("sbCreateUserForm");
+        const saveBtn = document.getElementById("sbSaveUserBtn");
+        const saveBtnLabel = document.getElementById("sbSaveBtnLabel");
+        const overlay = document.getElementById("sbSuccessOverlay");
+        const successCanvas = document.getElementById("sbSuccessCanvas");
+
+        if (!input || !throwCanvas || !form || !statusEl) return;
+        const tCtx = throwCanvas.getContext("2d");
+
+        const commonPatterns = [
+            "123456", "1234567", "12345678", "123456789", "1234567890",
+            "password", "pass123", "qwerty", "qwerty123", "abc123",
+            "111111", "000000", "admin", "admin123", "123123"
+        ];
+
+        function evaluateInput(raw) {
+            const val = raw.trim();
+            const lower = val.toLowerCase();
+
+            if (!val) {
+                return { state: "neutral", reject: false, text: "15+ حرفًا أو 3 كلمات سهلة التذكر." };
+            }
+            if (commonPatterns.includes(lower) || /^(.)\1{2,}$/.test(lower)) {
+                return { state: "warning", reject: true, text: "نمط شائع. الطول أفضل من الرموز." };
+            }
+            if (val.length < 8) {
+                return { state: "warning", reject: true, text: "قصيرة جدًا — جرب 8 أحرف فأكثر أو كلمات مترابطة." };
+            }
+            return { state: "strong", reject: false, text: "قوية. الطول أفضل من الذكاء الزائد." };
+        }
+
+        function setStatus(state, text) {
+            statusEl.textContent = text;
+            statusEl.className = "sb-pw-status" + (state !== "neutral" ? " is-" + state : "");
+        }
+
+        function runSlingshotThrowAnimation(charCount) {
+            const rect = throwCanvas.getBoundingClientRect();
+            const w = Math.max(Math.floor(rect.width), 320);
+            const h = Math.max(Math.floor(rect.height), 190);
+            throwCanvas.width = w;
+            throwCanvas.height = h;
+            throwCanvas.classList.add("is-playing");
+            input.classList.add("is-pulled");
+
+            const count = Math.min(Math.max(charCount || 7, 5), 16);
+            const startX = w * 0.24;
+            const endX = w * 0.76;
+            const baseY = 50;
+
+            const orbs = Array.from({ length: count }, (_, idx) => {
+                const ratio = count > 1 ? idx / (count - 1) : 0.5;
+                const x0 = startX + ratio * (endX - startX);
+                return {
+                    x: x0,
+                    y: baseY,
+                    vx: (ratio - 0.5) * 14 + (Math.random() - 0.5) * 4,
+                    vy: -3 - Math.random() * 4,
+                    radius: 8.5,
+                    alpha: 1
+                };
+            });
+
+            let frame = 0;
+            const pullEnd = 16;
+            const releaseEnd = 22;
+            const totalFrames = 56;
+
+            function renderThrow() {
+                frame++;
+                tCtx.clearRect(0, 0, w, h);
+
+                let dip = 0;
+                if (frame <= pullEnd) {
+                    dip = (frame / pullEnd) * 42;
+                } else if (frame <= releaseEnd) {
+                    dip = 42 * (1 - (frame - pullEnd) / (releaseEnd - pullEnd));
+                }
+
+                // رسم الوتر المنشدّ
+                if (frame <= releaseEnd + 4) {
+                    tCtx.save();
+                    tCtx.beginPath();
+                    tCtx.moveTo(startX - 18, baseY);
+                    tCtx.quadraticCurveTo(w * 0.5, baseY + dip, endX + 18, baseY);
+                    tCtx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+                    tCtx.lineWidth = 3;
+                    tCtx.stroke();
+                    tCtx.restore();
+                }
+
+                // رسم النقاط البيضاء المتوهجة التي تنطلق وتخرج
+                for (const orb of orbs) {
+                    if (frame <= pullEnd) {
+                        orb.y = baseY + dip * 0.85;
+                    } else {
+                        orb.x += orb.vx;
+                        orb.y += orb.vy;
+                        orb.vy += 0.68;
+                        if (frame > releaseEnd + 10) {
+                            orb.alpha = Math.max(0, orb.alpha - 0.045);
+                        }
+                    }
+
+                    tCtx.save();
+                    tCtx.globalAlpha = orb.alpha;
+                    tCtx.shadowColor = "rgba(255, 255, 255, 0.9)";
+                    tCtx.shadowBlur = 12;
+                    tCtx.beginPath();
+                    tCtx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
+                    tCtx.fillStyle = "#ffffff";
+                    tCtx.fill();
+                    tCtx.restore();
+                }
+
+                if (frame < totalFrames) {
+                    requestAnimationFrame(renderThrow);
+                } else {
+                    tCtx.clearRect(0, 0, w, h);
+                    throwCanvas.classList.remove("is-playing");
+                    input.classList.remove("is-pulled");
+                }
+            }
+
+            input.value = "";
+            setStatus("thrown", "تم استبعادها: شائعة جدًا. جرب 3 أو 4 كلمات.");
+            requestAnimationFrame(renderThrow);
+        }
+
+        function runSuccessRingAndExpand(onComplete) {
+            if (!overlay || !successCanvas) {
+                if (onComplete) onComplete();
+                return;
+            }
+
+            const sCtx = successCanvas.getContext("2d");
+            overlay.classList.add("is-open");
+            successCanvas.width = window.innerWidth;
+            successCanvas.height = window.innerHeight;
+
+            const cx = successCanvas.width / 2;
+            const cy = successCanvas.height / 2;
+            const ringRadius = 78;
+            const dotCount = 24;
+
+            let frame = 0;
+            const ringFrames = 48;
+            const expandFrames = 26;
+            const total = ringFrames + expandFrames;
+
+            function renderSuccess() {
+                frame++;
+                sCtx.clearRect(0, 0, successCanvas.width, successCanvas.height);
+
+                if (frame <= ringFrames) {
+                    const progress = frame / ringFrames;
+
+                    // حلقة خضراء دائرية
+                    sCtx.save();
+                    sCtx.beginPath();
+                    sCtx.arc(cx, cy, ringRadius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(progress * 1.15, 1));
+                    sCtx.strokeStyle = "#4ade80";
+                    sCtx.lineWidth = 7;
+                    sCtx.lineCap = "round";
+                    sCtx.stroke();
+
+                    // نقاط صغيرة تدور حول الحلقة
+                    for (let i = 0; i < dotCount; i++) {
+                        const angle = (i / dotCount) * Math.PI * 2 + progress * Math.PI * 1.6;
+                        const dx = cx + Math.cos(angle) * (ringRadius - 14);
+                        const dy = cy + Math.sin(angle) * (ringRadius - 14);
+                        sCtx.beginPath();
+                        sCtx.arc(dx, dy, 3.2, 0, Math.PI * 2);
+                        sCtx.fillStyle = "#dcfce7";
+                        sCtx.fill();
+                    }
+                    sCtx.restore();
+                } else {
+                    // توسع الدائرة الخضراء لكامل الشاشة كما في نهاية الفيديو
+                    const eProgress = (frame - ringFrames) / expandFrames;
+                    const maxDim = Math.hypot(successCanvas.width, successCanvas.height);
+                    const currentR = ringRadius + (maxDim - ringRadius) * (eProgress * eProgress);
+
+                    sCtx.save();
+                    sCtx.beginPath();
+                    sCtx.arc(cx, cy, currentR, 0, Math.PI * 2);
+                    sCtx.fillStyle = "#4ade80";
+                    sCtx.fill();
+                    sCtx.restore();
+                }
+
+                if (frame < total) {
+                    requestAnimationFrame(renderSuccess);
+                } else {
+                    if (onComplete) onComplete();
+                }
+            }
+
+            requestAnimationFrame(renderSuccess);
+        }
+
+        if (eye) {
+            eye.addEventListener("click", () => {
+                input.type = (input.type === "password") ? "text" : "password";
+            });
+        }
+
+        input.addEventListener("input", () => {
+            const info = evaluateInput(input.value);
+            setStatus(info.state, info.text);
+        });
+
+        let bypassAnimation = false;
+        form.addEventListener("submit", (e) => {
+            if (bypassAnimation) return;
+
+            const currentLength = input.value.length;
+            const info = evaluateInput(input.value);
+
+            if (info.reject) {
+                e.preventDefault();
+                runSlingshotThrowAnimation(currentLength);
+                return;
+            }
+
+            e.preventDefault();
+            if (saveBtn) saveBtn.disabled = true;
+            if (saveBtnLabel) saveBtnLabel.textContent = "تم إنشاء الحساب";
+            setStatus("strong", "قوية. الطول أفضل من الذكاء الزائد.");
+
+            runSuccessRingAndExpand(() => {
+                bypassAnimation = true;
+                if (saveBtn) saveBtn.disabled = false;
+                form.submit();
+            });
+        });
+    })();
 </script>

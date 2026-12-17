@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using StepByStep.Helpers;
 using StepByStep.Models;
+using StepByStep.Services;
 
 namespace StepByStep.Controllers
 {
@@ -15,20 +16,20 @@ namespace StepByStep.Controllers
     public class TeachersController : Controller
     {
         private readonly StepByStepDbContext _context;
+        private readonly NotificationService _notificationService;
 
-        public TeachersController(StepByStepDbContext context)
+        public TeachersController(StepByStepDbContext context, NotificationService notificationService)
         {
             _context = context;
+            _notificationService = notificationService;
         }
 
-        // GET: Teachers
         public async Task<IActionResult> Index()
         {
             var teachers = await _context.Teachers.ToListAsync();
             return View(teachers);
         }
 
-        // GET: Teachers/Dashboard
         [HttpGet]
         public async Task<IActionResult> Dashboard(int? teacherId = null)
         {
@@ -85,7 +86,6 @@ namespace StepByStep.Controllers
             return View();
         }
 
-        // POST: Teachers/SendBehavior (إرسال سلوك الطالب لولي الأمر فقط)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SendBehavior(int studentId, string behaviorType, string notes, int? teacherId = null)
@@ -102,7 +102,6 @@ namespace StepByStep.Controllers
                 return RedirectToAction(nameof(Dashboard), new { teacherId });
             }
 
-            // التأكد من وجود سجل في جدول Teachers للمعلم الحالي
             var teacherExists = await _context.Teachers.AnyAsync(t => t.TeacherId == currentTeacherId.Value);
             if (!teacherExists)
             {
@@ -129,7 +128,6 @@ namespace StepByStep.Controllers
             return RedirectToAction(nameof(Dashboard), new { teacherId });
         }
 
-        // POST: Teachers/AssignHomeworkToClass
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AssignHomeworkToClass(string gradeLevel, int subjectId, bool homeworkCompleted, string? homeworkDescription, int? teacherId = null)
@@ -140,10 +138,10 @@ namespace StepByStep.Controllers
                 return RedirectToAction("Login", "Auth");
             }
 
-            var ownsSubject = await _context.Subjects
-                .AnyAsync(sub => sub.SubjectId == subjectId && sub.TeacherId == currentTeacherId.Value);
+            var subject = await _context.Subjects
+                .FirstOrDefaultAsync(sub => sub.SubjectId == subjectId && sub.TeacherId == currentTeacherId.Value);
 
-            if (!ownsSubject)
+            if (subject == null)
             {
                 TempData["ErrorMessage"] = "لا يمكنك إضافة واجب لمادة غير مسندة إليك.";
                 return RedirectToAction(nameof(Dashboard), new { teacherId });
@@ -190,12 +188,27 @@ namespace StepByStep.Controllers
             }
 
             await _context.SaveChangesAsync();
+
+            var homeworkMsg = string.IsNullOrWhiteSpace(cleanedDescription)
+                ? $"تم إضافة واجب جديد في مادة ({subject.SubjectName}) للصف ({gradeLevel})."
+                : $"تم إضافة واجب ({cleanedDescription}) في مادة ({subject.SubjectName}) للصف ({gradeLevel}).";
+
+            foreach (var student in classStudents.Where(s => s.StudentId > 0))
+            {
+                await _notificationService.NotifyStudentAndParentAsync(
+                    studentUserId: student.StudentId,
+                    title: "واجب جديد",
+                    message: homeworkMsg,
+                    type: "Homework",
+                    targetUrl: "/Notifications/Index"
+                );
+            }
+
             TempData["SuccessMessage"] = $"تم حفظ الواجب لجميع طلاب الصف ({gradeLevel}) بنجاح.";
 
             return RedirectToAction(nameof(Dashboard), new { teacherId });
         }
 
-        // GET: Teachers/Details/5
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null) return NotFound();
@@ -210,14 +223,12 @@ namespace StepByStep.Controllers
             return View(teacher);
         }
 
-        // GET: Teachers/Create
         public IActionResult Create()
         {
             ViewData["TeacherId"] = new SelectList(_context.Users.Where(u => u.Role == "Teacher"), "UserId", "FullName");
             return View();
         }
 
-        // POST: Teachers/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("TeacherId,Specialization")] Teacher teacher)
@@ -232,7 +243,6 @@ namespace StepByStep.Controllers
             return View(teacher);
         }
 
-        // GET: Teachers/Edit/5
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
@@ -244,7 +254,6 @@ namespace StepByStep.Controllers
             return View(teacher);
         }
 
-        // POST: Teachers/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, [Bind("TeacherId,Specialization")] Teacher teacher)
@@ -264,7 +273,6 @@ namespace StepByStep.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // GET: Teachers/Delete/5
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
@@ -279,7 +287,6 @@ namespace StepByStep.Controllers
             return View(teacher);
         }
 
-        // POST: Teachers/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
@@ -293,7 +300,6 @@ namespace StepByStep.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // GET: Teachers/AddEvaluation
         [HttpGet]
         public async Task<IActionResult> AddEvaluation(int? teacherId = null)
         {
@@ -330,7 +336,6 @@ namespace StepByStep.Controllers
             return View();
         }
 
-        // POST: Teachers/AddEvaluation
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AddEvaluation(WeeklyEvaluation evaluation, int? teacherId = null)
@@ -360,6 +365,24 @@ namespace StepByStep.Controllers
 
                 _context.WeeklyEvaluations.Add(evaluation);
                 await _context.SaveChangesAsync();
+
+                var student = await _context.Students.FirstOrDefaultAsync(s => s.StudentId == evaluation.StudentId);
+                var subjectName = await _context.Subjects
+                    .Where(sub => sub.SubjectId == evaluation.SubjectId)
+                    .Select(sub => sub.SubjectName)
+                    .FirstOrDefaultAsync() ?? "المادة";
+
+                if (student != null && student.StudentId > 0)
+                {
+                    await _notificationService.NotifyStudentAndParentAsync(
+                        studentUserId: student.StudentId,
+                        title: "تقييم أسبوعي جديد",
+                        message: $"تم إضافة تقييم جديد في مادة ({subjectName}).",
+                        type: "Grade",
+                        targetUrl: "/Notifications/Index"
+                    );
+                }
+
                 return RedirectToAction(nameof(Dashboard), new { teacherId });
             }
 

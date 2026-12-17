@@ -78,7 +78,10 @@ namespace StepByStep.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("NotificationId"));
 
-                    b.Property<bool?>("IsRead")
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRead")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
@@ -88,21 +91,37 @@ namespace StepByStep.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<int>("ParentId")
+                    b.Property<int?>("ParentId")
                         .HasColumnType("int")
                         .HasColumnName("ParentID");
 
-                    b.Property<DateTime?>("SentAt")
+                    b.Property<DateTime>("SentAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime")
                         .HasDefaultValueSql("(getdate())");
+
+                    b.Property<string>("TargetUrl")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
 
                     b.HasKey("NotificationId")
                         .HasName("PK__Notifica__20CF2E32C3012057");
 
                     b.HasIndex("ParentId");
 
-                    b.ToTable("Notifications", (string)null);
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Notifications");
                 });
 
             modelBuilder.Entity("StepByStep.Models.Parent", b =>
@@ -118,7 +137,7 @@ namespace StepByStep.Migrations
                     b.HasKey("ParentId")
                         .HasName("PK__Parents__D339510F0D8996D2");
 
-                    b.ToTable("Parents", (string)null);
+                    b.ToTable("Parents");
                 });
 
             modelBuilder.Entity("StepByStep.Models.Student", b =>
@@ -141,7 +160,48 @@ namespace StepByStep.Migrations
 
                     b.HasIndex("ParentId");
 
-                    b.ToTable("Students", (string)null);
+                    b.ToTable("Students");
+                });
+
+            modelBuilder.Entity("StepByStep.Models.StudentBehavior", b =>
+                {
+                    b.Property<int>("BehaviorId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("BehaviorID");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("BehaviorId"));
+
+                    b.Property<string>("BehaviorType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime")
+                        .HasDefaultValueSql("(getdate())");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("StudentId")
+                        .HasColumnType("int")
+                        .HasColumnName("StudentID");
+
+                    b.Property<int>("TeacherId")
+                        .HasColumnType("int")
+                        .HasColumnName("TeacherID");
+
+                    b.HasKey("BehaviorId");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("TeacherId");
+
+                    b.ToTable("StudentBehaviors");
                 });
 
             modelBuilder.Entity("StepByStep.Models.StudyPlan", b =>
@@ -204,7 +264,7 @@ namespace StepByStep.Migrations
 
                     b.HasIndex("TeacherId");
 
-                    b.ToTable("Subjects", (string)null);
+                    b.ToTable("Subjects");
                 });
 
             modelBuilder.Entity("StepByStep.Models.Teacher", b =>
@@ -220,7 +280,7 @@ namespace StepByStep.Migrations
                     b.HasKey("TeacherId")
                         .HasName("PK__Teachers__EDF25944EB96F8E0");
 
-                    b.ToTable("Teachers", (string)null);
+                    b.ToTable("Teachers");
                 });
 
             modelBuilder.Entity("StepByStep.Models.User", b =>
@@ -263,7 +323,7 @@ namespace StepByStep.Migrations
                     b.HasIndex(new[] { "Email" }, "UQ__Users__A9D1053446845606")
                         .IsUnique();
 
-                    b.ToTable("Users", (string)null);
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("StepByStep.Models.WeeklyEvaluation", b =>
@@ -332,10 +392,17 @@ namespace StepByStep.Migrations
                     b.HasOne("StepByStep.Models.Parent", "Parent")
                         .WithMany("Notifications")
                         .HasForeignKey("ParentId")
-                        .IsRequired()
                         .HasConstraintName("FK__Notificat__Paren__59FA5E80");
 
+                    b.HasOne("StepByStep.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Parent");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("StepByStep.Models.Parent", b =>
@@ -367,6 +434,23 @@ namespace StepByStep.Migrations
                     b.Navigation("Parent");
 
                     b.Navigation("StudentNavigation");
+                });
+
+            modelBuilder.Entity("StepByStep.Models.StudentBehavior", b =>
+                {
+                    b.HasOne("StepByStep.Models.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .IsRequired();
+
+                    b.HasOne("StepByStep.Models.Teacher", "Teacher")
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Teacher");
                 });
 
             modelBuilder.Entity("StepByStep.Models.StudyPlan", b =>

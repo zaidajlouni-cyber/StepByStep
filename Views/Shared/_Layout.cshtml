@@ -1,8 +1,17 @@
 ﻿@using Microsoft.AspNetCore.Http
+@using Microsoft.EntityFrameworkCore
+@inject StepByStep.Models.StepByStepDbContext DbContext
 @{
     var userId = Context.Session.GetInt32("UserId");
     var userName = Context.Session.GetString("UserName");
     var userRole = Context.Session.GetString("UserRole")?.Trim().ToLower();
+
+    var unreadNotificationsCount = 0;
+    if (userId.HasValue)
+    {
+        unreadNotificationsCount = await DbContext.Notifications
+            .CountAsync(n => n.UserId == userId.Value && !n.IsRead);
+    }
 }
 
 <!DOCTYPE html>
@@ -33,6 +42,45 @@
             align-items: center;
             justify-content: center;
             box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+        }
+
+        .sb-notif-bell-btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background-color: #f1f5f9;
+            color: #1E3A8A;
+            text-decoration: none;
+            font-size: 1.15rem;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+
+            .sb-notif-bell-btn:hover {
+                background-color: #e0f2fe;
+                color: #0D9488;
+                transform: translateY(-1px);
+            }
+
+        .sb-notif-badge {
+            position: absolute;
+            top: -4px;
+            left: -4px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background-color: #e11d48;
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
         }
     </style>
 </head>
@@ -110,6 +158,13 @@
                     <div class="d-flex align-items-center gap-2 mt-2 mt-sm-0">
                         @if (userId.HasValue)
                         {
+                            <a class="sb-notif-bell-btn" asp-controller="Notifications" asp-action="Index" title="الإشعارات" aria-label="الإشعارات">
+                                🔔
+                                @if (unreadNotificationsCount > 0)
+                                {
+                                    <span class="sb-notif-badge">@unreadNotificationsCount</span>
+                                }
+                            </a>
                             <span class="text-muted small fw-semibold">@(userName ?? "مستخدم")</span>
                             <a class="btn btn-sm btn-outline-danger" asp-controller="Auth" asp-action="Logout">تسجيل الخروج</a>
                         }
@@ -141,3 +196,5 @@
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
+```[cite: 7]
+
