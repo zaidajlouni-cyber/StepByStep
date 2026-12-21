@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
@@ -200,12 +201,48 @@ namespace StepByStep.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var parent = await _context.Parents.FindAsync(id);
-            if (parent != null)
+            var parent = await _context.Parents
+                .Include(p => p.Students)
+                .FirstOrDefaultAsync(p => p.ParentId == id);
+
+            if (parent == null)
+                return RedirectToAction(nameof(Index));
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
+                var childIds = parent.Students.Select(s => s.StudentId).ToList();
+
+                var relatedNotifications = _context.Notifications.Where(n => n.ParentId == id);
+                _context.Notifications.RemoveRange(relatedNotifications);
+
+                if (childIds.Any())
+                {
+                    _context.AttendanceHomeworks.RemoveRange(
+                        _context.AttendanceHomeworks.Where(a => childIds.Contains(a.StudentId)));
+
+                    _context.WeeklyEvaluations.RemoveRange(
+                        _context.WeeklyEvaluations.Where(e => childIds.Contains(e.StudentId)));
+
+                    _context.StudentBehaviors.RemoveRange(
+                        _context.StudentBehaviors.Where(b => childIds.Contains(b.StudentId)));
+
+                    _context.Students.RemoveRange(parent.Students);
+                }
+
                 _context.Parents.Remove(parent);
+
                 await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                TempData["SuccessMessage"] = "تم حذف ولي الأمر وسجلاته المرتبطة بنجاح.";
             }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = $"تعذر حذف ولي الأمر لوجود ارتباطات في قاعدة البيانات: {ex.GetBaseException().Message}";
+            }
+
             return RedirectToAction(nameof(Index));
         }
 

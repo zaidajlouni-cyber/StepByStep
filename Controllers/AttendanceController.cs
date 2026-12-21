@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StepByStep.Helpers;
@@ -22,9 +23,36 @@ namespace StepByStep.Controllers
             _notificationService = notificationService;
         }
 
+        private async Task<List<User>> GetAttendanceOfficersAsync()
+        {
+            return await _context.Users
+                .Where(u => u.Role != null && u.Role.ToLower() == "attendance")
+                .OrderBy(u => u.FullName)
+                .ToListAsync();
+        }
+
         [HttpGet]
         public async Task<IActionResult> Index(string? gradeLevel = null, DateOnly? date = null)
         {
+            var role = HttpContext.Session.GetString("UserRole")?.ToLower();
+            var officers = await GetAttendanceOfficersAsync();
+            var officerNames = officers
+                .Select(u => u.FullName)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .ToList();
+
+            var attendanceOfficerName = officerNames.Any() ? string.Join("، ", officerNames) : "غير محدد";
+
+            ViewBag.IsAdminViewOnly = (role == "admin");
+            ViewBag.AttendanceOfficers = officers;
+            ViewBag.AttendanceOfficerName = attendanceOfficerName;
+
+            // إذا كان المستخدم أدمن، يعرض له فقط اسم مسؤول الحضور والغياب بدون كشف الطلاب
+            if (role == "admin")
+            {
+                return View(new List<Student>());
+            }
+
             var selectedDate = date ?? DateOnly.FromDateTime(DateTime.Today);
 
             var grades = await _context.Students
@@ -70,6 +98,13 @@ namespace StepByStep.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SaveAttendance(string gradeLevel, DateOnly recordDate, List<int>? absentIds)
         {
+            var role = HttpContext.Session.GetString("UserRole")?.ToLower();
+            if (role == "admin")
+            {
+                TempData["ErrorMessage"] = "تسجيل الحضور والغياب من صلاحية مسؤول الحضور والغياب فقط.";
+                return RedirectToAction(nameof(Index));
+            }
+
             absentIds ??= new List<int>();
             var absentSet = new HashSet<int>(absentIds);
 
@@ -125,13 +160,19 @@ namespace StepByStep.Controllers
             await _context.SaveChangesAsync();
 
             var dateText = $"{recordDate.Year:0000}-{recordDate.Month:00}-{recordDate.Day:00}";
+            var officers = await GetAttendanceOfficersAsync();
+            var officerNames = officers
+                .Select(u => u.FullName)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .ToList();
+            var attendanceOfficerName = officerNames.Any() ? string.Join("، ", officerNames) : "غير محدد";
 
             foreach (var studentId in newlyAbsentStudentIds.Distinct())
             {
                 await _notificationService.NotifyStudentAndParentAsync(
                     studentUserId: studentId,
                     title: "تسجيل غياب",
-                    message: $"تم تسجيل غياب بتاريخ {dateText} للصف ({gradeLevel}).",
+                    message: $"تم تسجيل غياب بتاريخ {dateText} للصف ({gradeLevel}) — مسؤول الحضور: {attendanceOfficerName}.",
                     type: "Absence",
                     targetUrl: "/Notifications/Index"
                 );

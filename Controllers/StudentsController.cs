@@ -235,14 +235,22 @@ namespace StepByStep.Controllers
         {
             if (id != student.StudentId) return NotFound();
 
+            var existingStudent = await _context.Students.FindAsync(id);
+            if (existingStudent == null) return NotFound();
+
+            existingStudent.GradeLevel = student.GradeLevel;
+            if (student.ParentId > 0 && await _context.Parents.AnyAsync(p => p.ParentId == student.ParentId))
+            {
+                existingStudent.ParentId = student.ParentId;
+            }
+
             try
             {
-                _context.Update(student);
                 await _context.SaveChangesAsync();
             }
             catch (DbUpdateConcurrencyException)
             {
-                if (!StudentExists(student.StudentId)) return NotFound();
+                if (!StudentExists(existingStudent.StudentId)) return NotFound();
                 throw;
             }
             return RedirectToAction(nameof(Index));
@@ -266,11 +274,34 @@ namespace StepByStep.Controllers
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var student = await _context.Students.FindAsync(id);
-            if (student != null)
+            if (student == null)
+                return RedirectToAction(nameof(Index));
+
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            try
             {
+                var relatedHomeworks = _context.AttendanceHomeworks.Where(a => a.StudentId == id);
+                _context.AttendanceHomeworks.RemoveRange(relatedHomeworks);
+
+                var relatedEvaluations = _context.WeeklyEvaluations.Where(e => e.StudentId == id);
+                _context.WeeklyEvaluations.RemoveRange(relatedEvaluations);
+
+                var relatedBehaviors = _context.StudentBehaviors.Where(b => b.StudentId == id);
+                _context.StudentBehaviors.RemoveRange(relatedBehaviors);
+
                 _context.Students.Remove(student);
+
                 await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                TempData["SuccessMessage"] = "تم حذف الطالب وسجلاته المرتبطة بنجاح.";
             }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                TempData["ErrorMessage"] = $"تعذر حذف الطالب لوجود ارتباطات في قاعدة البيانات: {ex.GetBaseException().Message}";
+            }
+
             return RedirectToAction(nameof(Index));
         }
 

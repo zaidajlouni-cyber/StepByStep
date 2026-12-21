@@ -1,6 +1,9 @@
 ﻿@model IEnumerable<StepByStep.Models.Student>
 @{
     ViewData["Title"] = "تسجيل الحضور والغياب";
+    bool isAdminViewOnly = ViewBag.IsAdminViewOnly == true;
+    var officers = ViewBag.AttendanceOfficers as List<StepByStep.Models.User> ?? new List<StepByStep.Models.User>();
+    var attendanceOfficerName = ViewBag.AttendanceOfficerName as string ?? "غير محدد";
     var grades = ViewBag.Grades as List<string> ?? new List<string>();
     var selectedGrade = ViewBag.SelectedGrade as string;
     var selectedDate = ViewBag.SelectedDate as string;
@@ -9,96 +12,158 @@
 }
 
 <div class="container mt-4" dir="rtl" style="text-align: right;">
-    <div class="mb-4">
-        <h2 class="mb-1">كشف الحضور والغياب اليومي</h2>
-        <p class="text-muted mb-0">اختر الصف والتاريخ وحدد الطلاب الغائبين ليصل إشعار فوري لأولياء أمورهم</p>
-    </div>
-
-    @if (TempData["SuccessMessage"] != null)
+    @if (isAdminViewOnly)
     {
-        <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div>
-    }
-    @if (TempData["ErrorMessage"] != null)
-    {
-        <div class="alert alert-danger mb-3">@TempData["ErrorMessage"]</div>
-    }
-
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="get" asp-action="Index" class="row g-3 align-items-end">
-                <div class="col-md-5">
-                    <label class="form-label">الصف الدراسي</label>
-                    <select name="gradeLevel" class="form-select">
-                        @foreach (var g in grades)
-                        {
-                            <option value="@g" selected="@(g == selectedGrade)">@g</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">التاريخ</label>
-                    <input type="date" name="date" value="@selectedDate" class="form-control" />
-                </div>
-                <div class="col-md-3 d-grid">
-                    <button type="submit" class="btn btn-primary">عرض طلاب الصف</button>
-                </div>
-            </form>
+        <div class="mb-4">
+            <h2 class="mb-1">المسؤول عن الحضور والغياب</h2>
+            <p class="text-muted mb-0">إدارة وتسجيل الحضور والغياب مخصصة لحساب مسؤول الحضور والغياب فقط</p>
         </div>
-    </div>
 
-    @if (studentsList.Any())
-    {
-        <div class="card">
-            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                <strong>طلاب الصف: @selectedGrade — بتاريخ @selectedDate</strong>
-                <span class="badge bg-light text-primary">عدد الطلاب: @studentsList.Count</span>
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="alert alert-danger mb-3">@TempData["ErrorMessage"]</div>
+        }
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <strong>المستخدم المسؤول عن كشف الحضور والغياب</strong>
             </div>
             <div class="card-body">
-                <form method="post" asp-action="SaveAttendance">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="gradeLevel" value="@selectedGrade" />
-                    <input type="hidden" name="recordDate" value="@selectedDate" />
-
-                    <div class="table-responsive mb-3">
-                        <table class="table table-bordered table-striped align-middle">
+                @if (officers.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped align-middle mb-0">
                             <thead>
                                 <tr>
                                     <th>#</th>
-                                    <th>اسم الطالب</th>
-                                    <th class="text-center">حالة الحضور (فعّل المربع إذا كان غائباً)</th>
+                                    <th>اسم المسؤول</th>
+                                    <th>البريد الإلكتروني</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @{
-                                    int idx = 1;
+                                    int oIdx = 1;
                                 }
-                                @foreach (var student in studentsList)
+                                @foreach (var officer in officers)
                                 {
-                                    bool isAbsent = absentStudentIds.Contains(student.StudentId);
                                     <tr>
-                                        <td>@(idx++)</td>
-                                        <td class="fw-semibold">@(student.StudentNavigation?.FullName ?? $"طالب #{student.StudentId}")</td>
-                                        <td class="text-center">
-                                            <div class="form-check form-check-inline">
-                                                <input class="form-check-input border-danger" type="checkbox" name="absentIds" value="@student.StudentId" id="abs_@student.StudentId" @(isAbsent ? "checked" : "") style="width: 1.3em; height: 1.3em;" />
-                                                <label class="form-check-label text-danger fw-bold me-2" for="abs_@student.StudentId">
-                                                    غائب اليوم
-                                                </label>
-                                            </div>
-                                        </td>
+                                        <td>@(oIdx++)</td>
+                                        <td class="fw-bold">@officer.FullName</td>
+                                        <td>@(officer.Email ?? "-")</td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
-
-                    <button type="submit" class="btn btn-success btn-lg px-5">حفظ كشف الحضور والغياب</button>
-                </form>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">لا يوجد مستخدم مسند له دور مسؤول الحضور والغياب حالياً.</p>
+                }
             </div>
         </div>
     }
     else
     {
-        <div class="alert alert-warning">لا يوجد طلاب مسجلون في هذا الصف حالياً.</div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div>
+                <h2 class="mb-1">كشف الحضور والغياب اليومي</h2>
+                <p class="text-muted mb-0">اختر الصف والتاريخ وحدد الطلاب الغائبين ليصل إشعار فوري لأولياء أمورهم</p>
+            </div>
+            <div class="alert alert-info py-2 px-3 mb-0">
+                مسؤول الحضور والغياب: <strong>@attendanceOfficerName</strong>
+            </div>
+        </div>
+
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="alert alert-success mb-3">@TempData["SuccessMessage"]</div>
+        }
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="alert alert-danger mb-3">@TempData["ErrorMessage"]</div>
+        }
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <form method="get" asp-action="Index" class="row g-3 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label">الصف الدراسي</label>
+                        <select name="gradeLevel" class="form-select">
+                            @foreach (var g in grades)
+                            {
+                                <option value="@g" selected="@(g == selectedGrade)">@g</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">التاريخ</label>
+                        <input type="date" name="date" value="@selectedDate" class="form-control" />
+                    </div>
+                    <div class="col-md-3 d-grid">
+                        <button type="submit" class="btn btn-primary">عرض طلاب الصف</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        @if (studentsList.Any())
+        {
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <strong>طلاب الصف: @selectedGrade — بتاريخ @selectedDate</strong>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-light text-dark">المسؤول: @attendanceOfficerName</span>
+                        <span class="badge bg-light text-primary">عدد الطلاب: @studentsList.Count</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <form method="post" asp-action="SaveAttendance">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="gradeLevel" value="@selectedGrade" />
+                        <input type="hidden" name="recordDate" value="@selectedDate" />
+
+                        <div class="table-responsive mb-3">
+                            <table class="table table-bordered table-striped align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>اسم الطالب</th>
+                                        <th class="text-center">حالة الحضور (فعّل المربع إذا كان غائباً)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @{
+                                        int idx = 1;
+                                    }
+                                    @foreach (var student in studentsList)
+                                    {
+                                        bool isAbsent = absentStudentIds.Contains(student.StudentId);
+                                        <tr>
+                                            <td>@(idx++)</td>
+                                            <td class="fw-semibold">@(student.StudentNavigation?.FullName ?? $"طالب #{student.StudentId}")</td>
+                                            <td class="text-center">
+                                                <div class="form-check form-check-inline">
+                                                    <input class="form-check-input border-danger" type="checkbox" name="absentIds" value="@student.StudentId" id="abs_@student.StudentId" @(isAbsent ? "checked" : "") style="width: 1.3em; height: 1.3em;" />
+                                                    <label class="form-check-label text-danger fw-bold me-2" for="abs_@student.StudentId">
+                                                        غائب اليوم
+                                                    </label>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <button type="submit" class="btn btn-success btn-lg px-5">حفظ كشف الحضور والغياب</button>
+                    </form>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-warning">لا يوجد طلاب مسجلون في هذا الصف حالياً.</div>
+        }
     }
 </div>
