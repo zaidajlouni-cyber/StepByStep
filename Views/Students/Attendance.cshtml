@@ -1,0 +1,66 @@
+﻿@using StepByStep.Models
+@model Student?
+
+@{
+    ViewData["Title"] = "الحضور والغياب";
+    var homeworks = ViewBag.Homeworks as List<AttendanceHomework> ?? new List<AttendanceHomework>();
+}
+
+<div class="container mt-4" dir="rtl" style="text-align: right;">
+    @if (ViewBag.ErrorMessage != null)
+    {
+        <div class="alert alert-warning">@ViewBag.ErrorMessage</div>
+    }
+    else if (Model != null)
+    {
+        <div class="mb-3">
+            <h2>سجل الحضور والغياب</h2>
+            <p class="text-muted mb-0">@(Model.StudentNavigation?.FullName ?? $"طالب #{Model.StudentId}") - <strong>@Model.GradeLevel</strong></p>
+        </div>
+
+        <partial name="_StudentNav" />
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-light">
+                <strong>الحضور حسب الحصص</strong>
+            </div>
+            <div class="card-body">
+                @if (homeworks.Any())
+                {
+                    <table class="table table-bordered table-striped align-middle">
+                        <thead>
+                            <tr>
+                                <th>المادة</th>
+                                <th>التاريخ</th>
+                                <th>الحالة</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in homeworks)
+                            {
+                                <tr>
+                                    <td>@(item.Subject?.SubjectName ?? $"مادة #{item.SubjectId}")</td>
+                                    <td>@(item.RecordDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                                    <td>
+                                        @if (item.IsPresent)
+                                        {
+                                            <span class="badge bg-success">حاضر</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger">غائب</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">لا توجد سجلات حضور حتى الآن.</p>
+                }
+            </div>
+        </div>
+    }
+</div>

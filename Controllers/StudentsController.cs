@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -24,42 +25,51 @@ namespace StepByStep.Controllers
             _environment = environment;
         }
 
-        // GET: Students
-        public async Task<IActionResult> Index(int? studentId = null)
+        private async Task<(Student? Student, List<AttendanceHomework> Homeworks, List<WeeklyEvaluation> Evaluations, string? ErrorMessage)>
+            LoadStudentPortalDataAsync(int? studentId)
         {
             var role = HttpContext.Session.GetString("UserRole")?.ToLower();
             int? sessionUserId = HttpContext.Session.GetInt32("UserId");
             int? targetStudentId = studentId ?? (role == "student" ? sessionUserId : null);
 
-            if (targetStudentId.HasValue)
+            if (!targetStudentId.HasValue)
+                return (null, new List<AttendanceHomework>(), new List<WeeklyEvaluation>(), null);
+
+            var student = await _context.Students
+                .Include(s => s.StudentNavigation)
+                .FirstOrDefaultAsync(s => s.StudentId == targetStudentId.Value);
+
+            if (student == null)
+                return (null, new List<AttendanceHomework>(), new List<WeeklyEvaluation>(), "لم يتم العثور على ملف الطالب المرتبط بهذا الحساب.");
+
+            var homeworks = await _context.AttendanceHomeworks
+                .Include(h => h.Subject)
+                .Where(h => h.StudentId == student.StudentId)
+                .OrderByDescending(h => h.RecordDate)
+                .ThenByDescending(h => h.RecordId)
+                .ToListAsync();
+
+            var evaluations = await _context.WeeklyEvaluations
+                .Include(e => e.Subject)
+                .Where(e => e.StudentId == student.StudentId)
+                .OrderByDescending(e => e.EvaluationDate)
+                .ThenByDescending(e => e.WeekNumber)
+                .ToListAsync();
+
+            return (student, homeworks, evaluations, null);
+        }
+
+        public async Task<IActionResult> Index(int? studentId = null)
+        {
+            var (student, homeworks, evaluations, error) = await LoadStudentPortalDataAsync(studentId);
+
+            if (error != null || student != null)
             {
-                var student = await _context.Students
-                    .Include(s => s.StudentNavigation)
-                    .FirstOrDefaultAsync(s => s.StudentId == targetStudentId.Value);
-
-                if (student == null)
-                {
-                    ViewBag.ErrorMessage = "لم يتم العثور على ملف الطالب المرتبط بهذا الحساب.";
-                    return View("Portal", null);
-                }
-
-                var homeworks = await _context.AttendanceHomeworks
-                    .Include(h => h.Subject)
-                    .Where(h => h.StudentId == student.StudentId)
-                    .OrderByDescending(h => h.RecordDate)
-                    .ThenByDescending(h => h.RecordId)
-                    .ToListAsync();
-
-                var evaluations = await _context.WeeklyEvaluations
-                    .Include(e => e.Subject)
-                    .Where(e => e.StudentId == student.StudentId)
-                    .OrderByDescending(e => e.EvaluationDate)
-                    .ThenByDescending(e => e.WeekNumber)
-                    .ToListAsync();
-
+                ViewBag.ErrorMessage = error;
+                ViewBag.StudentId = student?.StudentId ?? studentId;
+                ViewBag.ActiveTab = "portal";
                 ViewBag.Homeworks = homeworks;
                 ViewBag.Evaluations = evaluations;
-
                 return View("Portal", student);
             }
 
@@ -69,26 +79,51 @@ namespace StepByStep.Controllers
             return View(students);
         }
 
-        // POST: Students/SubmitHomework
+        public async Task<IActionResult> Homeworks(int? studentId = null)
+        {
+            var (student, homeworks, _, error) = await LoadStudentPortalDataAsync(studentId);
+            ViewBag.ErrorMessage = error;
+            ViewBag.StudentId = student?.StudentId ?? studentId;
+            ViewBag.ActiveTab = "homeworks";
+            ViewBag.PendingHomeworks = homeworks.Where(h => !h.HomeworkCompleted).ToList();
+            return View(student);
+        }
+
+        public async Task<IActionResult> Attendance(int? studentId = null)
+        {
+            var (student, homeworks, _, error) = await LoadStudentPortalDataAsync(studentId);
+            ViewBag.ErrorMessage = error;
+            ViewBag.StudentId = student?.StudentId ?? studentId;
+            ViewBag.ActiveTab = "attendance";
+            ViewBag.Homeworks = homeworks;
+            return View(student);
+        }
+
+        public async Task<IActionResult> Evaluations(int? studentId = null)
+        {
+            var (student, _, evaluations, error) = await LoadStudentPortalDataAsync(studentId);
+            ViewBag.ErrorMessage = error;
+            ViewBag.StudentId = student?.StudentId ?? studentId;
+            ViewBag.ActiveTab = "evaluations";
+            ViewBag.Evaluations = evaluations;
+            return View(student);
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SubmitHomework(int recordId, string? submissionText, IFormFile? submissionImage)
+        public async Task<IActionResult> SubmitHomework(int recordId, string? submissionText, IFormFile? submissionImage, int? studentId = null)
         {
             var role = HttpContext.Session.GetString("UserRole")?.ToLower();
             int? sessionUserId = HttpContext.Session.GetInt32("UserId");
 
             if (!sessionUserId.HasValue || role != "student")
-            {
                 return RedirectToAction("Login", "Auth");
-            }
 
             var record = await _context.AttendanceHomeworks
                 .FirstOrDefaultAsync(r => r.RecordId == recordId && r.StudentId == sessionUserId.Value);
 
             if (record == null)
-            {
                 return NotFound();
-            }
 
             var hasText = !string.IsNullOrWhiteSpace(submissionText);
             var hasImage = submissionImage != null && submissionImage.Length > 0;
@@ -96,46 +131,59 @@ namespace StepByStep.Controllers
             if (!hasText && !hasImage)
             {
                 TempData["ErrorMessage"] = "الرجاء إدخال حل نصي أو رفع صورة للواجب قبل التسليم.";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Homeworks), new { studentId });
             }
 
-            if (hasText)
+            try
             {
-                record.SubmissionText = submissionText!.Trim();
-            }
+                if (hasText)
+                    record.SubmissionText = submissionText!.Trim();
 
-            if (hasImage)
-            {
-                var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
-                var ext = Path.GetExtension(submissionImage!.FileName).ToLowerInvariant();
-                if (!allowedExtensions.Contains(ext))
+                if (hasImage)
                 {
-                    TempData["ErrorMessage"] = "يُسمح برفع الصور فقط (JPG, JPEG, PNG, WEBP).";
-                    return RedirectToAction(nameof(Index));
+                    const long maxBytes = 5 * 1024 * 1024; // 5 MB
+                    if (submissionImage!.Length > maxBytes)
+                    {
+                        TempData["ErrorMessage"] = "حجم الصورة كبير جداً (الحد الأقصى 5 ميجابايت).";
+                        return RedirectToAction(nameof(Homeworks), new { studentId });
+                    }
+
+                    var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+                    var ext = Path.GetExtension(submissionImage.FileName).ToLowerInvariant();
+                    if (!allowedExtensions.Contains(ext))
+                    {
+                        TempData["ErrorMessage"] = "يُسمح برفع الصور فقط (JPG, JPEG, PNG, WEBP).";
+                        return RedirectToAction(nameof(Homeworks), new { studentId });
+                    }
+
+                    var webRoot = _environment.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+                    var uploadsFolder = Path.Combine(webRoot, "uploads", "homeworks");
+                    Directory.CreateDirectory(uploadsFolder);
+
+                    var fileName = $"{Guid.NewGuid()}{ext}";
+                    var filePath = Path.Combine(uploadsFolder, fileName);
+
+                    await using (var stream = new FileStream(filePath, FileMode.Create))
+                    {
+                        await submissionImage.CopyToAsync(stream);
+                    }
+
+                    record.SubmissionImagePath = $"/uploads/homeworks/{fileName}";
                 }
 
-                var uploadsFolder = Path.Combine(_environment.WebRootPath, "uploads", "homeworks");
-                Directory.CreateDirectory(uploadsFolder);
+                record.HomeworkCompleted = true;
+                await _context.SaveChangesAsync();
 
-                var fileName = $"{Guid.NewGuid()}{ext}";
-                var filePath = Path.Combine(uploadsFolder, fileName);
-
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await submissionImage.CopyToAsync(stream);
-                }
-
-                record.SubmissionImagePath = $"/uploads/homeworks/{fileName}";
+                TempData["SuccessMessage"] = "تم تسليم الواجب بنجاح وتم إخفاؤه من قائمة الواجبات المطلوبة.";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = $"تعذر حفظ التسليم: {ex.Message}";
             }
 
-            record.HomeworkCompleted = true;
-            await _context.SaveChangesAsync();
-
-            TempData["SuccessMessage"] = "تم تسليم الواجب بنجاح!";
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Homeworks), new { studentId });
         }
 
-        // GET: Students/Details/5
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null) return NotFound();
@@ -147,18 +195,15 @@ namespace StepByStep.Controllers
             if (student == null) return NotFound();
 
             ViewBag.UserName = student.StudentNavigation?.FullName;
-
             return View(student);
         }
 
-        // GET: Students/Create
         public IActionResult Create()
         {
             ViewData["StudentId"] = new SelectList(_context.Users.Where(u => u.Role == "Student"), "UserId", "FullName");
             return View();
         }
 
-        // POST: Students/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("StudentId,ParentId,GradeLevel")] Student student)
@@ -173,7 +218,6 @@ namespace StepByStep.Controllers
             return View(student);
         }
 
-        // GET: Students/Edit/5
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
@@ -185,7 +229,6 @@ namespace StepByStep.Controllers
             return View(student);
         }
 
-        // POST: Students/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, [Bind("StudentId,ParentId,GradeLevel")] Student student)
@@ -200,12 +243,11 @@ namespace StepByStep.Controllers
             catch (DbUpdateConcurrencyException)
             {
                 if (!StudentExists(student.StudentId)) return NotFound();
-                else throw;
+                throw;
             }
             return RedirectToAction(nameof(Index));
         }
 
-        // GET: Students/Delete/5
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
@@ -216,11 +258,9 @@ namespace StepByStep.Controllers
             if (student == null) return NotFound();
 
             ViewBag.UserName = _context.Users.Where(u => u.UserId == student.StudentId).Select(u => u.FullName).FirstOrDefault();
-
             return View(student);
         }
 
-        // POST: Students/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
@@ -234,9 +274,6 @@ namespace StepByStep.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        private bool StudentExists(int id)
-        {
-            return _context.Students.Any(e => e.StudentId == id);
-        }
+        private bool StudentExists(int id) => _context.Students.Any(e => e.StudentId == id);
     }
 }

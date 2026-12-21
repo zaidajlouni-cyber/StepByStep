@@ -1,0 +1,90 @@
+﻿@model StepByStep.Models.Parent?
+@{
+    ViewData["Title"] = "سجل الحضور والواجبات";
+    var homeworks = ViewBag.Homeworks as List<StepByStep.Models.AttendanceHomework> ?? new List<StepByStep.Models.AttendanceHomework>();
+}
+
+<div class="container mt-4" dir="rtl" style="text-align: right;">
+    @if (Model == null)
+    {
+        <div class="alert alert-warning">
+            @(ViewBag.ErrorMessage ?? "لا توجد بيانات ولي أمر مرتبطة بهذا الحساب.")
+        </div>
+    }
+    else
+    {
+        <div class="mb-3">
+            <h2 class="mb-1">سجل الحضور والواجبات المدرسية</h2>
+            <p class="text-muted mb-0">متابعة حضور الأبناء وحالة تسليم الواجبات</p>
+        </div>
+
+        <partial name="_ParentNav" />
+
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-dark text-white">
+                <strong>سجل الحضور والواجبات المدرسية</strong>
+            </div>
+            <div class="card-body">
+                @if (homeworks.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>الطالب</th>
+                                    <th>المادة</th>
+                                    <th>التاريخ</th>
+                                    <th>الحضور</th>
+                                    <th>الواجب المطلوب</th>
+                                    <th>حالة التسليم</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in homeworks)
+                                {
+                                    var rowDate = item.RecordDate.HasValue
+                                    ? $"{item.RecordDate.Value.Year:0000}-{item.RecordDate.Value.Month:00}-{item.RecordDate.Value.Day:00}"
+                                    : "-";
+                                    <tr>
+                                        <td class="fw-semibold">@(item.Student?.StudentNavigation?.FullName ?? $"#{item.StudentId}")</td>
+                                        <td>@(item.Subject?.SubjectName ?? "-")</td>
+                                        <td>@rowDate</td>
+                                        <td>
+                                            @if (item.IsPresent == false)
+                                            {
+                                                <span class="badge bg-danger">غائب</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success">حاضر</span>
+                                            }
+                                        </td>
+                                        <td>@(string.IsNullOrWhiteSpace(item.HomeworkDescription) ? "-" : item.HomeworkDescription)</td>
+                                        <td>
+                                            @if (item.HomeworkCompleted == true)
+                                            {
+                                                <span class="badge bg-success">تم التسليم</span>
+                                            }
+                                            else if (!string.IsNullOrWhiteSpace(item.HomeworkDescription))
+                                            {
+                                                <span class="badge bg-warning text-dark">لم يُسلّم بعد</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted small">-</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">لا توجد سجلات حضور أو واجبات مسجلة للأبناء حالياً.</p>
+                }
+            </div>
+        </div>
+    }
+</div>

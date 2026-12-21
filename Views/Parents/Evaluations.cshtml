@@ -1,0 +1,68 @@
+﻿@model StepByStep.Models.Parent?
+@{
+    ViewData["Title"] = "التقييمات الأسبوعية";
+    var evaluations = ViewBag.Evaluations as List<StepByStep.Models.WeeklyEvaluation> ?? new List<StepByStep.Models.WeeklyEvaluation>();
+}
+
+<div class="container mt-4" dir="rtl" style="text-align: right;">
+    @if (Model == null)
+    {
+        <div class="alert alert-warning">
+            @(ViewBag.ErrorMessage ?? "لا توجد بيانات ولي أمر مرتبطة بهذا الحساب.")
+        </div>
+    }
+    else
+    {
+        <div class="mb-3">
+            <h2 class="mb-1">التقييمات الأسبوعية للأبناء</h2>
+            <p class="text-muted mb-0">درجات وملاحظات المعلمين الأسبوعية</p>
+        </div>
+
+        <partial name="_ParentNav" />
+
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-light">
+                <strong>التقييمات الأسبوعية للأبناء</strong>
+            </div>
+            <div class="card-body">
+                @if (evaluations.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>الطالب</th>
+                                    <th>المادة</th>
+                                    <th>الأسبوع</th>
+                                    <th>الدرجة</th>
+                                    <th>ملاحظات المعلم</th>
+                                    <th>تاريخ التقييم</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var ev in evaluations)
+                                {
+                                    var evalDate = ev.EvaluationDate.HasValue
+                                    ? $"{ev.EvaluationDate.Value.Year:0000}-{ev.EvaluationDate.Value.Month:00}-{ev.EvaluationDate.Value.Day:00}"
+                                    : "-";
+                                    <tr>
+                                        <td class="fw-semibold">@(ev.Student?.StudentNavigation?.FullName ?? $"#{ev.StudentId}")</td>
+                                        <td>@(ev.Subject?.SubjectName ?? "-")</td>
+                                        <td>الأسبوع @ev.WeekNumber</td>
+                                        <td><span class="badge bg-info">@ev.Score</span></td>
+                                        <td>@(string.IsNullOrWhiteSpace(ev.TeacherNotes) ? "-" : ev.TeacherNotes)</td>
+                                        <td>@evalDate</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">لا توجد تقييمات أسبوعية مسجلة للأبناء حالياً.</p>
+                }
+            </div>
+        </div>
+    }
+</div>

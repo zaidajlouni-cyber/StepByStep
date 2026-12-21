@@ -18,7 +18,6 @@ namespace StepByStep.Controllers
             _context = context;
         }
 
-        // GET: Users
         public async Task<IActionResult> Index(string? search = null, string? roleFilter = null)
         {
             var usersQuery = _context.Users
@@ -48,7 +47,6 @@ namespace StepByStep.Controllers
             return View(await usersQuery.OrderByDescending(u => u.UserId).ToListAsync());
         }
 
-        // GET: Users/Create
         public async Task<IActionResult> Create()
         {
             ViewBag.Parents = await _context.Parents
@@ -63,7 +61,6 @@ namespace StepByStep.Controllers
             return View();
         }
 
-        // POST: Users/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(

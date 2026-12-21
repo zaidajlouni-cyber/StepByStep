@@ -1,0 +1,79 @@
+﻿@using StepByStep.Models
+@{
+    ViewData["Title"] = "الواجبات";
+    var teacherSubjects = ViewBag.TeacherSubjects as List<Subject> ?? new List<Subject>();
+    var grades = ViewBag.Grades as List<string> ?? new List<string>();
+    var teacherId = ViewBag.TeacherId as int?;
+}
+
+<div class="container mt-4" dir="rtl" style="text-align: right;">
+    <div class="mb-3">
+        <h2>إدارة الواجبات</h2>
+        <p class="text-muted mb-0">إسناد واجب جديد لطلاب صف كامل وإرسال إشعار للطلاب وأولياء الأمور</p>
+    </div>
+
+    <partial name="_TeacherNav" />
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success">@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger">@TempData["ErrorMessage"]</div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <strong>تعميم واجب / متابعة واجب على طلاب صف كامل</strong>
+        </div>
+        <div class="card-body">
+            <form asp-action="AssignHomeworkToClass" method="post" class="row g-3">
+                @Html.AntiForgeryToken()
+                @if (teacherId.HasValue)
+                {
+                    <input type="hidden" name="teacherId" value="@teacherId.Value" />
+                }
+
+                <div class="col-md-4">
+                    <label class="form-label">اختر الصف:</label>
+                    <select name="gradeLevel" class="form-select" required>
+                        <option value="">-- اختر الصف --</option>
+                        @foreach (var g in grades)
+                        {
+                            <option value="@g">@g</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">اختر المادة (من موادك فقط):</label>
+                    <select name="subjectId" class="form-select" required>
+                        <option value="">-- اختر المادة --</option>
+                        @foreach (var sub in teacherSubjects)
+                        {
+                            <option value="@sub.SubjectId">@sub.SubjectName</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">حالة الواجب لطلاب الصف:</label>
+                    <select name="homeworkCompleted" class="form-select">
+                        <option value="false">واجب جديد / قيد المتابعة</option>
+                        <option value="true">مكتمل / تم الإنجاز</option>
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">نص / وصف الواجب المطلوب:</label>
+                    <textarea name="homeworkDescription" class="form-control" rows="3" placeholder="اكتب تفاصيل الواجب هنا (مثلاً: حل تمارين صفحة 24 من سؤال 1 إلى 5)" required></textarea>
+                </div>
+
+                <div class="col-12">
+                    <button type="submit" class="btn btn-success">حفظ الواجب لجميع طلاب الصف</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

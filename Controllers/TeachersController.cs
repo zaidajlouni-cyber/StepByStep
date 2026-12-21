@@ -24,23 +24,13 @@ namespace StepByStep.Controllers
             _notificationService = notificationService;
         }
 
-        public async Task<IActionResult> Index()
+        private async Task<(int TeacherId, string TeacherName, List<Subject> Subjects, List<Student> Students, List<string> Grades, List<AttendanceHomework> Submissions, List<StudentBehavior> Behaviors)>
+            LoadTeacherDashboardDataAsync(int? teacherId)
         {
-            var teachers = await _context.Teachers.ToListAsync();
-            return View(teachers);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> Dashboard(int? teacherId = null)
-        {
-            int? currentTeacherId = teacherId ?? HttpContext.Session.GetInt32("UserId");
-            if (!currentTeacherId.HasValue)
-            {
-                return RedirectToAction("Login", "Auth");
-            }
+            var currentTeacherId = teacherId ?? HttpContext.Session.GetInt32("UserId") ?? 0;
 
             var teacherSubjects = await _context.Subjects
-                .Where(sub => sub.TeacherId == currentTeacherId.Value)
+                .Where(sub => sub.TeacherId == currentTeacherId)
                 .ToListAsync();
 
             var subjectIds = teacherSubjects.Select(s => s.SubjectId).ToList();
@@ -68,21 +58,95 @@ namespace StepByStep.Controllers
             var recentBehaviors = await _context.StudentBehaviors
                 .Include(b => b.Student)
                     .ThenInclude(s => s.StudentNavigation)
-                .Where(b => b.TeacherId == currentTeacherId.Value)
+                .Where(b => b.TeacherId == currentTeacherId)
                 .OrderByDescending(b => b.CreatedAt)
                 .Take(10)
                 .ToListAsync();
 
-            ViewBag.TeacherName = HttpContext.Session.GetString("UserName")
-                ?? await _context.Users.Where(u => u.UserId == currentTeacherId.Value).Select(u => u.FullName).FirstOrDefaultAsync()
+            var teacherName = HttpContext.Session.GetString("UserName")
+                ?? await _context.Users.Where(u => u.UserId == currentTeacherId).Select(u => u.FullName).FirstOrDefaultAsync()
                 ?? "المعلم";
 
-            ViewBag.TeacherSubjects = teacherSubjects;
+            return (currentTeacherId, teacherName, teacherSubjects, students, grades, homeworkSubmissions, recentBehaviors);
+        }
+
+        private void PopulateTeacherViewBag(string activeTab, int? teacherId, string teacherName, List<Subject> subjects, List<Student> students, List<string> grades, List<AttendanceHomework> submissions, List<StudentBehavior> behaviors)
+        {
+            ViewBag.ActiveTab = activeTab;
+            ViewBag.TeacherId = teacherId;
+            ViewBag.TeacherName = teacherName;
+            ViewBag.TeacherSubjects = subjects;
             ViewBag.Students = students;
             ViewBag.Grades = grades;
-            ViewBag.HomeworkSubmissions = homeworkSubmissions;
-            ViewBag.RecentBehaviors = recentBehaviors;
+            ViewBag.HomeworkSubmissions = submissions;
+            ViewBag.RecentBehaviors = behaviors;
+        }
 
+        public async Task<IActionResult> Index()
+        {
+            var teachers = await _context.Teachers
+                .Include(t => t.TeacherNavigation)
+                .ToListAsync();
+            return View(teachers);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Dashboard(int? teacherId = null)
+        {
+            var currentTeacherId = teacherId ?? HttpContext.Session.GetInt32("UserId");
+            if (!currentTeacherId.HasValue)
+                return RedirectToAction("Login", "Auth");
+
+            var data = await LoadTeacherDashboardDataAsync(teacherId);
+            PopulateTeacherViewBag("overview", teacherId, data.TeacherName, data.Subjects, data.Students, data.Grades, data.Submissions, data.Behaviors);
+            return View();
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Homeworks(int? teacherId = null)
+        {
+            var currentTeacherId = teacherId ?? HttpContext.Session.GetInt32("UserId");
+            if (!currentTeacherId.HasValue)
+                return RedirectToAction("Login", "Auth");
+
+            var data = await LoadTeacherDashboardDataAsync(teacherId);
+            PopulateTeacherViewBag("homeworks", teacherId, data.TeacherName, data.Subjects, data.Students, data.Grades, data.Submissions, data.Behaviors);
+            return View();
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Behaviors(int? teacherId = null)
+        {
+            var currentTeacherId = teacherId ?? HttpContext.Session.GetInt32("UserId");
+            if (!currentTeacherId.HasValue)
+                return RedirectToAction("Login", "Auth");
+
+            var data = await LoadTeacherDashboardDataAsync(teacherId);
+            PopulateTeacherViewBag("behaviors", teacherId, data.TeacherName, data.Subjects, data.Students, data.Grades, data.Submissions, data.Behaviors);
+            return View();
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Submissions(int? teacherId = null)
+        {
+            var currentTeacherId = teacherId ?? HttpContext.Session.GetInt32("UserId");
+            if (!currentTeacherId.HasValue)
+                return RedirectToAction("Login", "Auth");
+
+            var data = await LoadTeacherDashboardDataAsync(teacherId);
+            PopulateTeacherViewBag("submissions", teacherId, data.TeacherName, data.Subjects, data.Students, data.Grades, data.Submissions, data.Behaviors);
+            return View();
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> StudentsList(int? teacherId = null)
+        {
+            var currentTeacherId = teacherId ?? HttpContext.Session.GetInt32("UserId");
+            if (!currentTeacherId.HasValue)
+                return RedirectToAction("Login", "Auth");
+
+            var data = await LoadTeacherDashboardDataAsync(teacherId);
+            PopulateTeacherViewBag("students", teacherId, data.TeacherName, data.Subjects, data.Students, data.Grades, data.Submissions, data.Behaviors);
             return View();
         }
 
@@ -92,14 +156,12 @@ namespace StepByStep.Controllers
         {
             int? currentTeacherId = teacherId ?? HttpContext.Session.GetInt32("UserId");
             if (!currentTeacherId.HasValue)
-            {
                 return RedirectToAction("Login", "Auth");
-            }
 
             if (string.IsNullOrWhiteSpace(notes))
             {
                 TempData["ErrorMessage"] = "يرجى كتابة ملاحظة السلوك قبل الإرسال.";
-                return RedirectToAction(nameof(Dashboard), new { teacherId });
+                return RedirectToAction(nameof(Behaviors), new { teacherId });
             }
 
             var teacherExists = await _context.Teachers.AnyAsync(t => t.TeacherId == currentTeacherId.Value);
@@ -125,7 +187,7 @@ namespace StepByStep.Controllers
             await _context.SaveChangesAsync();
             TempData["SuccessMessage"] = "تم إرسال تقرير السلوك إلى ولي أمر الطالب بنجاح (لا يظهر للطالب).";
 
-            return RedirectToAction(nameof(Dashboard), new { teacherId });
+            return RedirectToAction(nameof(Behaviors), new { teacherId });
         }
 
         [HttpPost]
@@ -134,9 +196,7 @@ namespace StepByStep.Controllers
         {
             int? currentTeacherId = teacherId ?? HttpContext.Session.GetInt32("UserId");
             if (!currentTeacherId.HasValue)
-            {
                 return RedirectToAction("Login", "Auth");
-            }
 
             var subject = await _context.Subjects
                 .FirstOrDefaultAsync(sub => sub.SubjectId == subjectId && sub.TeacherId == currentTeacherId.Value);
@@ -144,7 +204,7 @@ namespace StepByStep.Controllers
             if (subject == null)
             {
                 TempData["ErrorMessage"] = "لا يمكنك إضافة واجب لمادة غير مسندة إليك.";
-                return RedirectToAction(nameof(Dashboard), new { teacherId });
+                return RedirectToAction(nameof(Homeworks), new { teacherId });
             }
 
             var classStudents = await _context.Students
@@ -154,7 +214,7 @@ namespace StepByStep.Controllers
             if (!classStudents.Any())
             {
                 TempData["ErrorMessage"] = "لا يوجد طلاب في هذا الصف.";
-                return RedirectToAction(nameof(Dashboard), new { teacherId });
+                return RedirectToAction(nameof(Homeworks), new { teacherId });
             }
 
             var today = DateOnly.FromDateTime(DateTime.Today);
@@ -169,9 +229,7 @@ namespace StepByStep.Controllers
                 {
                     existingRecord.HomeworkCompleted = homeworkCompleted;
                     if (cleanedDescription != null)
-                    {
                         existingRecord.HomeworkDescription = cleanedDescription;
-                    }
                 }
                 else
                 {
@@ -205,8 +263,7 @@ namespace StepByStep.Controllers
             }
 
             TempData["SuccessMessage"] = $"تم حفظ الواجب لجميع طلاب الصف ({gradeLevel}) بنجاح.";
-
-            return RedirectToAction(nameof(Dashboard), new { teacherId });
+            return RedirectToAction(nameof(Homeworks), new { teacherId });
         }
 
         public async Task<IActionResult> Details(int? id)
@@ -214,12 +271,12 @@ namespace StepByStep.Controllers
             if (id == null) return NotFound();
 
             var teacher = await _context.Teachers
+                .Include(t => t.TeacherNavigation)
                 .FirstOrDefaultAsync(m => m.TeacherId == id);
 
             if (teacher == null) return NotFound();
 
-            ViewBag.UserName = _context.Users.Where(u => u.UserId == teacher.TeacherId).Select(u => u.FullName).FirstOrDefault();
-
+            ViewBag.UserName = teacher.TeacherNavigation?.FullName;
             return View(teacher);
         }
 
@@ -268,7 +325,7 @@ namespace StepByStep.Controllers
             catch (DbUpdateConcurrencyException)
             {
                 if (!TeacherExists(teacher.TeacherId)) return NotFound();
-                else throw;
+                throw;
             }
             return RedirectToAction(nameof(Index));
         }
@@ -278,12 +335,12 @@ namespace StepByStep.Controllers
             if (id == null) return NotFound();
 
             var teacher = await _context.Teachers
+                .Include(t => t.TeacherNavigation)
                 .FirstOrDefaultAsync(m => m.TeacherId == id);
 
             if (teacher == null) return NotFound();
 
-            ViewBag.UserName = _context.Users.Where(u => u.UserId == teacher.TeacherId).Select(u => u.FullName).FirstOrDefault();
-
+            ViewBag.UserName = teacher.TeacherNavigation?.FullName;
             return View(teacher);
         }
 
@@ -307,32 +364,34 @@ namespace StepByStep.Controllers
 
             var students = await _context.Students
                 .Include(s => s.StudentNavigation)
-                .Select(s => new
-                {
-                    s.StudentId,
-                    DisplayName = s.StudentNavigation != null
-                        ? $"{s.StudentNavigation.FullName} ({s.GradeLevel})"
-                        : $"Student #{s.StudentId} ({s.GradeLevel})"
-                })
+                .OrderBy(s => s.GradeLevel)
                 .ToListAsync();
+
+            var grades = students
+                .Select(s => s.GradeLevel)
+                .Where(g => !string.IsNullOrWhiteSpace(g))
+                .Distinct()
+                .ToList();
 
             var subjectsQuery = _context.Subjects.AsQueryable();
             if (currentTeacherId.HasValue)
-            {
                 subjectsQuery = subjectsQuery.Where(sub => sub.TeacherId == currentTeacherId.Value);
-            }
 
             var subjects = await subjectsQuery
-                .Select(sub => new
-                {
-                    sub.SubjectId,
-                    sub.SubjectName
-                })
+                .Select(sub => new { sub.SubjectId, sub.SubjectName })
                 .ToListAsync();
 
-            ViewBag.Students = new SelectList(students, "StudentId", "DisplayName");
+            ViewBag.Grades = grades;
+            ViewBag.StudentsList = students;
+            ViewBag.Students = new SelectList(students.Select(s => new
+            {
+                s.StudentId,
+                DisplayName = s.StudentNavigation != null
+                    ? $"{s.StudentNavigation.FullName} ({s.GradeLevel})"
+                    : $"Student #{s.StudentId} ({s.GradeLevel})"
+            }), "StudentId", "DisplayName");
             ViewBag.Subjects = new SelectList(subjects, "SubjectId", "SubjectName");
-
+            ViewBag.TeacherId = teacherId;
             return View();
         }
 
@@ -351,17 +410,13 @@ namespace StepByStep.Controllers
                     .AnyAsync(sub => sub.SubjectId == evaluation.SubjectId && sub.TeacherId == currentTeacherId.Value);
 
                 if (!ownsSubject)
-                {
                     ModelState.AddModelError(nameof(evaluation.SubjectId), "لا يمكنك تقييم مادة غير مسندة إليك.");
-                }
             }
 
             if (ModelState.IsValid)
             {
                 if (evaluation.EvaluationDate == null)
-                {
                     evaluation.EvaluationDate = DateOnly.FromDateTime(DateTime.Today);
-                }
 
                 _context.WeeklyEvaluations.Add(evaluation);
                 await _context.SaveChangesAsync();
@@ -386,40 +441,37 @@ namespace StepByStep.Controllers
                 return RedirectToAction(nameof(Dashboard), new { teacherId });
             }
 
-            var students = await _context.Students
+            var studentsPost = await _context.Students
                 .Include(s => s.StudentNavigation)
-                .Select(s => new
-                {
-                    s.StudentId,
-                    DisplayName = s.StudentNavigation != null
-                        ? $"{s.StudentNavigation.FullName} ({s.GradeLevel})"
-                        : $"Student #{s.StudentId} ({s.GradeLevel})"
-                })
+                .OrderBy(s => s.GradeLevel)
                 .ToListAsync();
 
             var subjectsQuery = _context.Subjects.AsQueryable();
             if (currentTeacherId.HasValue)
-            {
                 subjectsQuery = subjectsQuery.Where(sub => sub.TeacherId == currentTeacherId.Value);
-            }
 
             var subjects = await subjectsQuery
-                .Select(sub => new
-                {
-                    sub.SubjectId,
-                    sub.SubjectName
-                })
+                .Select(sub => new { sub.SubjectId, sub.SubjectName })
                 .ToListAsync();
 
-            ViewBag.Students = new SelectList(students, "StudentId", "DisplayName", evaluation.StudentId);
+            ViewBag.Grades = studentsPost
+                .Select(s => s.GradeLevel)
+                .Where(g => !string.IsNullOrWhiteSpace(g))
+                .Distinct()
+                .ToList();
+            ViewBag.StudentsList = studentsPost;
+            ViewBag.Students = new SelectList(studentsPost.Select(s => new
+            {
+                s.StudentId,
+                DisplayName = s.StudentNavigation != null
+                    ? $"{s.StudentNavigation.FullName} ({s.GradeLevel})"
+                    : $"Student #{s.StudentId} ({s.GradeLevel})"
+            }), "StudentId", "DisplayName", evaluation.StudentId);
             ViewBag.Subjects = new SelectList(subjects, "SubjectId", "SubjectName", evaluation.SubjectId);
-
+            ViewBag.TeacherId = teacherId;
             return View(evaluation);
         }
 
-        private bool TeacherExists(int id)
-        {
-            return _context.Teachers.Any(e => e.TeacherId == id);
-        }
+        private bool TeacherExists(int id) => _context.Teachers.Any(e => e.TeacherId == id);
     }
 }

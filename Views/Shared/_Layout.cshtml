@@ -5,6 +5,8 @@
     var userId = Context.Session.GetInt32("UserId");
     var userName = Context.Session.GetString("UserName");
     var userRole = Context.Session.GetString("UserRole")?.Trim().ToLower();
+    var showRashid = userId.HasValue && (userRole == "student" || userRole == "teacher");
+    var roleLabel = userRole == "teacher" ? "معلم" : "طالب";
 
     var unreadNotificationsCount = 0;
     if (userId.HasValue)
@@ -82,6 +84,193 @@
             justify-content: center;
             line-height: 1;
         }
+
+        #sbs-chat-btn {
+            position: fixed;
+            bottom: 22px;
+            left: 22px;
+            z-index: 9999;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 20px;
+            border-radius: 999px;
+            border: 0;
+            background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 60%, #0D9488 100%);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            box-shadow: 0 10px 26px rgba(30, 58, 138, 0.32);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+            #sbs-chat-btn:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 14px 30px rgba(30, 58, 138, 0.38);
+            }
+
+        #sbs-chat-box {
+            display: none;
+            position: fixed;
+            bottom: 84px;
+            left: 22px;
+            z-index: 9999;
+            width: 375px;
+            max-width: calc(100vw - 32px);
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+            direction: rtl;
+        }
+
+        #sbs-chat-head {
+            background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 65%, #0D9488 100%);
+            color: #ffffff;
+            padding: 14px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sbs-head-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .sbs-head-title {
+            font-weight: 700;
+            font-size: 1rem;
+            line-height: 1.2;
+        }
+
+        .sbs-head-sub {
+            font-size: 0.76rem;
+            color: rgba(255, 255, 255, 0.88);
+        }
+
+        .sbs-head-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sbs-role-badge {
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #fff;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 999px;
+        }
+
+        #sbs-chat-close {
+            background: rgba(255, 255, 255, 0.16);
+            border: 0;
+            color: #fff;
+            width: 30px;
+            height: 30px;
+            border-radius: 999px;
+            font-size: 1rem;
+            line-height: 1;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+            #sbs-chat-close:hover {
+                background: rgba(255, 255, 255, 0.28);
+            }
+
+        #sbs-chat-log {
+            height: 320px;
+            overflow-y: auto;
+            padding: 14px;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+            #sbs-chat-log::-webkit-scrollbar {
+                width: 6px;
+            }
+
+            #sbs-chat-log::-webkit-scrollbar-thumb {
+                background: #cbd5e1;
+                border-radius: 999px;
+            }
+
+        .sbs-msg {
+            max-width: 86%;
+            padding: 10px 13px;
+            border-radius: 14px;
+            font-size: 0.89rem;
+            line-height: 1.65;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .sbs-user {
+            align-self: flex-start;
+            background: #2563eb;
+            color: #ffffff;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
+        }
+
+        .sbs-bot {
+            align-self: flex-end;
+            background: #ffffff;
+            color: #1e293b;
+            border: 1px solid #e2e8f0;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        }
+
+        #sbs-chat-form {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        #sbs-chat-input {
+            flex: 1;
+            padding: 10px 13px;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            font-size: 0.88rem;
+            background: #f8fafc;
+            outline: none;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+            #sbs-chat-input:focus {
+                border-color: #2563eb;
+                background: #ffffff;
+            }
+
+        #sbs-chat-send {
+            border: 0;
+            background: #1d4ed8;
+            color: #ffffff;
+            font-weight: 700;
+            font-size: 0.88rem;
+            padding: 10px 16px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+            #sbs-chat-send:hover {
+                background: #1e40af;
+            }
     </style>
 </head>
 <body dir="rtl">
@@ -190,11 +379,123 @@
         </div>
     </footer>
 
+    @if (showRashid)
+    {
+        <button id="sbs-chat-btn" type="button">
+            <span>رشيد</span>
+        </button>
+
+        <div id="sbs-chat-box">
+            <div id="sbs-chat-head">
+                <div class="sbs-head-info">
+                    <span class="sbs-head-title">رشيد</span>
+                    <span class="sbs-head-sub">مساعد الصف الخامس</span>
+                </div>
+                <div class="sbs-head-actions">
+                    <span class="sbs-role-badge">@roleLabel</span>
+                    <button id="sbs-chat-close" type="button" aria-label="إغلاق">×</button>
+                </div>
+            </div>
+            <div id="sbs-chat-log"></div>
+            <form id="sbs-chat-form">
+                <input id="sbs-chat-input" type="text" placeholder="اسأل رشيد عن درس أو اطلب نصيحة..." required />
+                <button id="sbs-chat-send" type="submit">إرسال</button>
+            </form>
+        </div>
+    }
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @if (showRashid)
+    {
+        <script>
+            (function () {
+                const btn = document.getElementById("sbs-chat-btn");
+                const box = document.getElementById("sbs-chat-box");
+                const closeBtn = document.getElementById("sbs-chat-close");
+                const form = document.getElementById("sbs-chat-form");
+                const input = document.getElementById("sbs-chat-input");
+                const log = document.getElementById("sbs-chat-log");
+
+                if (!btn || !box || !form) return;
+
+                const isTeacher = "@userRole" === "teacher";
+                const welcomeText = isTeacher
+                    ? "أهلاً بك، أنا رشيد. كيف أساعدك اليوم في شرح أو تقييم مواد الصف الخامس؟"
+                    : "أهلاً بك، أنا رشيد. اسألني عن أي درس في الصف الخامس أو عن تنظيم وقتك.";
+
+                function escapeHtml(str) {
+                    return str
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;")
+                        .replace(/"/g, "&quot;")
+                        .replace(/'/g, "&#039;");
+                }
+
+                function formatBotReply(text) {
+                    const cleaned = (text || "")
+                        .replace(/\*\*(.*?)\*\*/g, "$1")
+                        .replace(/\*/g, "")
+                        .replace(/^\s*#+\s*/gm, "")
+                        .trim();
+                    return escapeHtml(cleaned);
+                }
+
+                function addMsg(text, cls, isBotFormatted = false) {
+                    const div = document.createElement("div");
+                    div.className = `sbs-msg ${cls}`;
+                    if (isBotFormatted) {
+                        div.innerHTML = formatBotReply(text);
+                    } else {
+                        div.textContent = text;
+                    }
+                    log.appendChild(div);
+                    log.scrollTop = log.scrollHeight;
+                    return div;
+                }
+
+                addMsg(welcomeText, "sbs-bot", true);
+
+                btn.addEventListener("click", () => {
+                    box.style.display = box.style.display === "block" ? "none" : "block";
+                    if (box.style.display === "block") {
+                        input.focus();
+                    }
+                });
+
+                if (closeBtn) {
+                    closeBtn.addEventListener("click", () => {
+                        box.style.display = "none";
+                    });
+                }
+
+                form.addEventListener("submit", async (e) => {
+                    e.preventDefault();
+                    const message = input.value.trim();
+                    if (!message) return;
+                    input.value = "";
+                    addMsg(message, "sbs-user");
+                    const loading = addMsg("رشيد يفكر...", "sbs-bot");
+
+                    try {
+                        const res = await fetch("/api/chat/ask", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ message })
+                        });
+                        const data = await res.json();
+                        const replyText = data.reply || "حدث خطأ.";
+                        loading.innerHTML = formatBotReply(replyText);
+                    } catch {
+                        loading.textContent = "تعذر الاتصال بالخادم.";
+                    }
+                    log.scrollTop = log.scrollHeight;
+                });
+            })();
+        </script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
-```[cite: 7]
-

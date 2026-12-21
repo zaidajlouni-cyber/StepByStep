@@ -29,7 +29,6 @@ namespace StepByStep.Controllers
             IQueryable<Notification> query = _context.Notifications
                 .Where(n => n.UserId == userId.Value);
 
-            // إذا كان المستخدم ولي أمر، نعرض أيضاً الإشعارات المرتبطة بحسابه كولي أمر (إن وجدت)
             if (role == "parent")
             {
                 var parent = await _context.Parents
@@ -50,7 +49,6 @@ namespace StepByStep.Controllers
             return View(notifications);
         }
 
-        // POST: Notifications/MarkAsRead/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> MarkAsRead(int id)
@@ -71,7 +69,6 @@ namespace StepByStep.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // POST: Notifications/MarkAllRead
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> MarkAllRead()

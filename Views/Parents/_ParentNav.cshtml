@@ -1,0 +1,34 @@
+﻿@{
+    var activeTab = ViewBag.ActiveTab as string ?? "overview";
+    int? parentId = ViewBag.ParentId as int?;
+    var routeData = parentId.HasValue
+        ? new Dictionary<string, string> { ["parentId"] = parentId.Value.ToString() }
+        : null;
+}
+
+<ul class="nav nav-pills gap-2 mb-4 border-bottom pb-3">
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "overview" ? "active" : "bg-light text-dark")"
+           asp-action="Index" asp-all-route-data="routeData">
+            نظرة عامة
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "behaviors" ? "active" : "bg-light text-dark")"
+           asp-action="Behaviors" asp-all-route-data="routeData">
+            السلوك
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "attendance" ? "active" : "bg-light text-dark")"
+           asp-action="AttendanceHomeworks" asp-all-route-data="routeData">
+            الحضور والواجبات
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "evaluations" ? "active" : "bg-light text-dark")"
+           asp-action="Evaluations" asp-all-route-data="routeData">
+            التقييمات
+        </a>
+    </li>
+</ul>

@@ -1,0 +1,40 @@
+﻿@{
+    var activeTab = ViewBag.ActiveTab as string ?? "overview";
+    int? teacherId = ViewBag.TeacherId as int?;
+    var routeData = teacherId.HasValue
+        ? new Dictionary<string, string> { ["teacherId"] = teacherId.Value.ToString() }
+        : null;
+}
+
+<ul class="nav nav-pills gap-2 mb-4 border-bottom pb-3">
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "overview" ? "active" : "bg-light text-dark")"
+           asp-action="Dashboard" asp-all-route-data="routeData">
+            نظرة عامة
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "homeworks" ? "active" : "bg-light text-dark")"
+           asp-action="Homeworks" asp-all-route-data="routeData">
+            الواجبات
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "submissions" ? "active" : "bg-light text-dark")"
+           asp-action="Submissions" asp-all-route-data="routeData">
+            التسليمات
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "behaviors" ? "active" : "bg-light text-dark")"
+           asp-action="Behaviors" asp-all-route-data="routeData">
+            السلوك
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "students" ? "active" : "bg-light text-dark")"
+           asp-action="StudentsList" asp-all-route-data="routeData">
+            الطلاب
+        </a>
+    </li>
+</ul>

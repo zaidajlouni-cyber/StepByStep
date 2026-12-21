@@ -1,44 +1,103 @@
-﻿@model StepByStep.Models.WeeklyEvaluation
+﻿@using StepByStep.Models
+@model StepByStep.Models.WeeklyEvaluation
 
 @{
     ViewData["Title"] = "إضافة تقييم أسبوعي";
+    var grades = ViewBag.Grades as List<string> ?? new List<string>();
+    var studentsList = ViewBag.StudentsList as List<Student> ?? new List<Student>();
+    var teacherId = ViewBag.TeacherId as int?;
 }
 
 <div class="container mt-5" dir="rtl" style="text-align: right;">
     <h2>إضافة تقييم أسبوعي للطالب</h2>
     <hr />
     <form asp-action="AddEvaluation" method="post">
+        @Html.AntiForgeryToken()
+        @if (teacherId.HasValue)
+        {
+            <input type="hidden" name="teacherId" value="@teacherId.Value" />
+        }
+
+        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
         <div class="mb-3">
-            <label class="form-label">اختر الطالب:</label>
-            <select asp-for="StudentId" class="form-control" asp-items="@(ViewBag.Students ?? new SelectList(Enumerable.Empty<SelectListItem>()))">
-                <option value="">-- اختر الطالب --</option>
+            <label class="form-label">1. اختر الصف:</label>
+            <select id="evalGradeSelect" class="form-select" required>
+                <option value="">-- اختر الصف --</option>
+                @foreach (var g in grades)
+                {
+                    <option value="@g">@g</option>
+                }
             </select>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">2. اختر الطالب:</label>
+            <select asp-for="StudentId" id="evalStudentSelect" class="form-select" required disabled>
+                <option value="">-- اختر الصف أولاً --</option>
+                @foreach (var st in studentsList)
+                {
+                    var stName = st.StudentNavigation?.FullName ?? $"طالب #{st.StudentId}";
+                    <option value="@st.StudentId" data-grade="@st.GradeLevel">@stName (@st.GradeLevel)</option>
+                }
+            </select>
+            <span asp-validation-for="StudentId" class="text-danger"></span>
         </div>
 
         <div class="mb-3">
             <label class="form-label">اختر المادة:</label>
-            <select asp-for="SubjectId" class="form-control" asp-items="@(ViewBag.Subjects ?? new SelectList(Enumerable.Empty<SelectListItem>()))">
+            <select asp-for="SubjectId" class="form-select" asp-items="@(ViewBag.Subjects ?? new SelectList(Enumerable.Empty<SelectListItem>()))" required>
                 <option value="">-- اختر المادة --</option>
             </select>
+            <span asp-validation-for="SubjectId" class="text-danger"></span>
         </div>
 
         <div class="mb-3">
             <label class="form-label">رقم الأسبوع:</label>
-            <input asp-for="WeekNumber" class="form-control" type="number" required />
+            <input asp-for="WeekNumber" class="form-control" type="number" min="1" required />
+            <span asp-validation-for="WeekNumber" class="text-danger"></span>
         </div>
 
         <div class="mb-3">
             <label class="form-label">التقييم (من 5):</label>
             <input asp-for="Score" class="form-control" type="number" step="0.1" min="1" max="5" required />
+            <span asp-validation-for="Score" class="text-danger"></span>
         </div>
 
         <div class="mb-3">
             <label class="form-label">ملاحظات المعلم:</label>
-            <textarea asp-for="TeacherNotes" class="form-control"></textarea>
+            <textarea asp-for="TeacherNotes" class="form-control" rows="3"></textarea>
         </div>
 
         <button type="submit" class="btn btn-success">حفظ التقييم</button>
-        <a asp-action="Index" class="btn btn-secondary">إلغاء</a>
+        <a asp-action="Dashboard" asp-route-teacherId="@teacherId" class="btn btn-secondary">إلغاء</a>
     </form>
 </div>
+
+<script>
+    (function () {
+        const gradeSelect = document.getElementById('evalGradeSelect');
+        const studentSelect = document.getElementById('evalStudentSelect');
+        if (!gradeSelect || !studentSelect) return;
+
+        const allOptions = Array.from(studentSelect.querySelectorAll('option[data-grade]'));
+
+        gradeSelect.addEventListener('change', function () {
+            const selectedGrade = this.value;
+            studentSelect.value = '';
+
+            if (!selectedGrade) {
+                studentSelect.disabled = true;
+                studentSelect.innerHTML = '<option value="">-- اختر الصف أولاً --</option>';
+                return;
+            }
+
+            studentSelect.disabled = false;
+            studentSelect.innerHTML = '<option value="">-- اختر الطالب --</option>';
+
+            allOptions
+                .filter(opt => opt.dataset.grade === selectedGrade)
+                .forEach(opt => studentSelect.appendChild(opt.cloneNode(true)));
+        });
+    })();
+</script>

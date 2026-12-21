@@ -1,0 +1,82 @@
+﻿@using StepByStep.Models
+@{
+    ViewData["Title"] = "تسليمات الواجبات";
+    var homeworkSubmissions = ViewBag.HomeworkSubmissions as List<AttendanceHomework> ?? new List<AttendanceHomework>();
+}
+
+<div class="container mt-4" dir="rtl" style="text-align: right;">
+    <div class="mb-3">
+        <h2>متابعة تسليمات وحلول الطلاب</h2>
+        <p class="text-muted mb-0">مراجعة النصوص والصور المرفوعة من الطلاب لموادك</p>
+    </div>
+
+    <partial name="_TeacherNav" />
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-dark text-white">
+            <strong>تسليمات الواجبات</strong>
+        </div>
+        <div class="card-body">
+            @if (homeworkSubmissions.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>الطالب</th>
+                                <th>الصف</th>
+                                <th>المادة</th>
+                                <th>وصف الواجب</th>
+                                <th>التاريخ</th>
+                                <th>الحالة</th>
+                                <th>حل الطالب (نص / صورة)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in homeworkSubmissions)
+                            {
+                                <tr>
+                                    <td>@(item.Student?.StudentNavigation?.FullName ?? $"طالب #{item.StudentId}")</td>
+                                    <td>@(item.Student?.GradeLevel ?? "-")</td>
+                                    <td>@(item.Subject?.SubjectName ?? $"مادة #{item.SubjectId}")</td>
+                                    <td>@(string.IsNullOrWhiteSpace(item.HomeworkDescription) ? "-" : item.HomeworkDescription)</td>
+                                    <td>@(item.RecordDate?.ToString("yyyy-MM-dd") ?? "-")</td>
+                                    <td>
+                                        @if (item.HomeworkCompleted || !string.IsNullOrWhiteSpace(item.SubmissionText) || !string.IsNullOrWhiteSpace(item.SubmissionImagePath))
+                                        {
+                                            <span class="badge bg-success">تم التسليم</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning text-dark">بانتظار التسليم</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(item.SubmissionText))
+                                        {
+                                            <div class="mb-1"><strong>نص الحل:</strong> @item.SubmissionText</div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(item.SubmissionImagePath))
+                                        {
+                                            <div>
+                                                <a href="@item.SubmissionImagePath" target="_blank" class="btn btn-sm btn-outline-primary">عرض صورة الحل</a>
+                                            </div>
+                                        }
+                                        @if (string.IsNullOrWhiteSpace(item.SubmissionText) && string.IsNullOrWhiteSpace(item.SubmissionImagePath))
+                                        {
+                                            <span class="text-muted">لم يرفع حلاً بعد</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <p class="text-muted mb-0">لا توجد واجبات أو تسليمات مسجلة لموادك حتى الآن.</p>
+            }
+        </div>
+    </div>
+</div>

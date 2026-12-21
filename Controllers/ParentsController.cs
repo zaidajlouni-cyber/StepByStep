@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
@@ -21,60 +20,74 @@ namespace StepByStep.Controllers
             _context = context;
         }
 
-        // GET: Parents
-        public async Task<IActionResult> Index(int? parentId = null)
+        private async Task<(Parent? Parent, List<AttendanceHomework> Homeworks, List<WeeklyEvaluation> Evaluations, List<StudentBehavior> Behaviors, string? ErrorMessage)>
+            LoadParentPortalDataAsync(int? parentId)
         {
             var role = HttpContext.Session.GetString("UserRole")?.ToLower();
             int? sessionUserId = HttpContext.Session.GetInt32("UserId");
             int? targetParentId = parentId ?? (role == "parent" ? sessionUserId : null);
 
-            if (targetParentId.HasValue)
+            if (!targetParentId.HasValue)
+                return (null, new List<AttendanceHomework>(), new List<WeeklyEvaluation>(), new List<StudentBehavior>(), null);
+
+            var parent = await _context.Parents
+                .Include(p => p.ParentNavigation)
+                .Include(p => p.Students)
+                    .ThenInclude(s => s.StudentNavigation)
+                .FirstOrDefaultAsync(p => p.ParentId == targetParentId.Value);
+
+            if (parent == null)
+                return (null, new List<AttendanceHomework>(), new List<WeeklyEvaluation>(), new List<StudentBehavior>(), "لم يتم العثور على ملف ولي الأمر المرتبط بهذا الحساب.");
+
+            var childIds = parent.Students.Select(s => s.StudentId).ToList();
+
+            var homeworks = await _context.AttendanceHomeworks
+                .Include(h => h.Student)
+                    .ThenInclude(s => s.StudentNavigation)
+                .Include(h => h.Subject)
+                .Where(h => childIds.Contains(h.StudentId))
+                .OrderByDescending(h => h.RecordDate)
+                .ThenByDescending(h => h.RecordId)
+                .ToListAsync();
+
+            var evaluations = await _context.WeeklyEvaluations
+                .Include(e => e.Student)
+                    .ThenInclude(s => s.StudentNavigation)
+                .Include(e => e.Subject)
+                .Where(e => childIds.Contains(e.StudentId))
+                .OrderByDescending(e => e.EvaluationDate)
+                .ThenByDescending(e => e.WeekNumber)
+                .ToListAsync();
+
+            var behaviors = await _context.StudentBehaviors
+                .Include(b => b.Student)
+                    .ThenInclude(s => s.StudentNavigation)
+                .Include(b => b.Teacher)
+                    .ThenInclude(t => t.TeacherNavigation)
+                .Where(b => childIds.Contains(b.StudentId))
+                .OrderByDescending(b => b.CreatedAt)
+                .ToListAsync();
+
+            return (parent, homeworks, evaluations, behaviors, null);
+        }
+
+        private void PopulateParentViewBag(string activeTab, int? parentId, List<AttendanceHomework> homeworks, List<WeeklyEvaluation> evaluations, List<StudentBehavior> behaviors, string? errorMessage)
+        {
+            ViewBag.ActiveTab = activeTab;
+            ViewBag.ParentId = parentId;
+            ViewBag.Homeworks = homeworks;
+            ViewBag.Evaluations = evaluations;
+            ViewBag.Behaviors = behaviors;
+            ViewBag.ErrorMessage = errorMessage;
+        }
+
+        public async Task<IActionResult> Index(int? parentId = null)
+        {
+            var (parent, homeworks, evaluations, behaviors, error) = await LoadParentPortalDataAsync(parentId);
+
+            if (error != null || parent != null)
             {
-                var parent = await _context.Parents
-                    .Include(p => p.ParentNavigation)
-                    .Include(p => p.Students)
-                        .ThenInclude(s => s.StudentNavigation)
-                    .FirstOrDefaultAsync(p => p.ParentId == targetParentId.Value);
-
-                if (parent == null)
-                {
-                    ViewBag.ErrorMessage = "لم يتم العثور على ملف ولي الأمر المرتبط بهذا الحساب.";
-                    return View("Portal", null);
-                }
-
-                var childIds = parent.Students.Select(s => s.StudentId).ToList();
-
-                var homeworks = await _context.AttendanceHomeworks
-                    .Include(h => h.Student)
-                        .ThenInclude(s => s.StudentNavigation)
-                    .Include(h => h.Subject)
-                    .Where(h => childIds.Contains(h.StudentId))
-                    .OrderByDescending(h => h.RecordDate)
-                    .ThenByDescending(h => h.RecordId)
-                    .ToListAsync();
-
-                var evaluations = await _context.WeeklyEvaluations
-                    .Include(e => e.Student)
-                        .ThenInclude(s => s.StudentNavigation)
-                    .Include(e => e.Subject)
-                    .Where(e => childIds.Contains(e.StudentId))
-                    .OrderByDescending(e => e.EvaluationDate)
-                    .ThenByDescending(e => e.WeekNumber)
-                    .ToListAsync();
-
-                var behaviors = await _context.StudentBehaviors
-                    .Include(b => b.Student)
-                        .ThenInclude(s => s.StudentNavigation)
-                    .Include(b => b.Teacher)
-                        .ThenInclude(t => t.TeacherNavigation)
-                    .Where(b => childIds.Contains(b.StudentId))
-                    .OrderByDescending(b => b.CreatedAt)
-                    .ToListAsync();
-
-                ViewBag.Homeworks = homeworks;
-                ViewBag.Evaluations = evaluations;
-                ViewBag.Behaviors = behaviors;
-
+                PopulateParentViewBag("overview", parent?.ParentId ?? parentId, homeworks, evaluations, behaviors, error);
                 return View("Portal", parent);
             }
 
@@ -84,7 +97,27 @@ namespace StepByStep.Controllers
             return View(parents);
         }
 
-        // GET: Parents/Details/5
+        public async Task<IActionResult> Behaviors(int? parentId = null)
+        {
+            var (parent, homeworks, evaluations, behaviors, error) = await LoadParentPortalDataAsync(parentId);
+            PopulateParentViewBag("behaviors", parent?.ParentId ?? parentId, homeworks, evaluations, behaviors, error);
+            return View(parent);
+        }
+
+        public async Task<IActionResult> AttendanceHomeworks(int? parentId = null)
+        {
+            var (parent, homeworks, evaluations, behaviors, error) = await LoadParentPortalDataAsync(parentId);
+            PopulateParentViewBag("attendance", parent?.ParentId ?? parentId, homeworks, evaluations, behaviors, error);
+            return View(parent);
+        }
+
+        public async Task<IActionResult> Evaluations(int? parentId = null)
+        {
+            var (parent, homeworks, evaluations, behaviors, error) = await LoadParentPortalDataAsync(parentId);
+            PopulateParentViewBag("evaluations", parent?.ParentId ?? parentId, homeworks, evaluations, behaviors, error);
+            return View(parent);
+        }
+
         public async Task<IActionResult> Details(int? id)
         {
             if (id == null) return NotFound();
@@ -99,14 +132,12 @@ namespace StepByStep.Controllers
             return View(parent);
         }
 
-        // GET: Parents/Create
         public IActionResult Create()
         {
             ViewData["ParentId"] = new SelectList(_context.Users.Where(u => u.Role == "Parent"), "UserId", "FullName");
             return View();
         }
 
-        // POST: Parents/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("ParentId,PhoneNumber")] Parent parent)
@@ -121,7 +152,6 @@ namespace StepByStep.Controllers
             return View(parent);
         }
 
-        // GET: Parents/Edit/5
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
@@ -133,7 +163,6 @@ namespace StepByStep.Controllers
             return View(parent);
         }
 
-        // POST: Parents/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, [Bind("ParentId,PhoneNumber")] Parent parent)
@@ -153,7 +182,6 @@ namespace StepByStep.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // GET: Parents/Delete/5
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
@@ -168,7 +196,6 @@ namespace StepByStep.Controllers
             return View(parent);
         }
 
-        // POST: Parents/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)

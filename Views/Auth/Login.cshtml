@@ -94,7 +94,6 @@
         transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
     }
 
-        /* حركة الدخول أثناء التحقق */
         .sb-auth-card.is-authenticating {
             transform: translateY(-10px) scale(1.025);
             box-shadow: 0 1.8rem 3.5rem rgba(13, 148, 136, 0.35), 0 0 0 3px rgba(45, 212, 191, 0.4) !important;
@@ -142,7 +141,6 @@
         }
     }
 
-    /* حركة القبول (علامة صح + توهج تيل/زمردي) */
     .sb-auth-card.is-login-success {
         transform: translateY(-6px) scale(1.02);
         box-shadow: 0 1.6rem 3.5rem rgba(13, 148, 136, 0.35), 0 0 0 3px rgba(16, 185, 129, 0.45) !important;
@@ -207,7 +205,6 @@
         }
     }
 
-    /* حركة الرفض (عند رجوع خطأ من السيرفر) */
     .sb-auth-card.has-server-error {
         animation: sbCardShake 0.75s cubic-bezier(0.36, 0.07, 0.19, 0.97);
         box-shadow: 0 1.25rem 2.8rem rgba(225, 29, 72, 0.25), 0 0 0 2px rgba(225, 29, 72, 0.35) !important;

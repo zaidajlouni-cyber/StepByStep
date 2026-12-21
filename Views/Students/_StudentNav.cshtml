@@ -1,0 +1,31 @@
+﻿@{
+    var activeTab = ViewBag.ActiveTab as string ?? "portal";
+    int? studentId = ViewBag.StudentId as int?;
+}
+
+<ul class="nav nav-pills gap-2 mb-4 border-bottom pb-3">
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "portal" ? "active" : "bg-light text-dark")"
+           asp-action="Index" asp-all-route-data="@(studentId.HasValue ? new Dictionary<string, string> { ["studentId"] = studentId.Value.ToString() } : null)">
+            نظرة عامة
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "homeworks" ? "active" : "bg-light text-dark")"
+           asp-action="Homeworks" asp-all-route-data="@(studentId.HasValue ? new Dictionary<string, string> { ["studentId"] = studentId.Value.ToString() } : null)">
+            الواجبات
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "attendance" ? "active" : "bg-light text-dark")"
+           asp-action="Attendance" asp-all-route-data="@(studentId.HasValue ? new Dictionary<string, string> { ["studentId"] = studentId.Value.ToString() } : null)">
+            الحضور
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(activeTab == "evaluations" ? "active" : "bg-light text-dark")"
+           asp-action="Evaluations" asp-all-route-data="@(studentId.HasValue ? new Dictionary<string, string> { ["studentId"] = studentId.Value.ToString() } : null)">
+            التقييمات
+        </a>
+    </li>
+</ul>

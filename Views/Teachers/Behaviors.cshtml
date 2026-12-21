@@ -1,0 +1,148 @@
+﻿@using StepByStep.Models
+@{
+    ViewData["Title"] = "تقارير السلوك";
+    var students = ViewBag.Students as List<Student> ?? new List<Student>();
+    var grades = ViewBag.Grades as List<string> ?? new List<string>();
+    var recentBehaviors = ViewBag.RecentBehaviors as List<StudentBehavior> ?? new List<StudentBehavior>();
+    var teacherId = ViewBag.TeacherId as int?;
+}
+
+<div class="container mt-4" dir="rtl" style="text-align: right;">
+    <div class="mb-3">
+        <h2>تقارير السلوك</h2>
+        <p class="text-muted mb-0">إرسال ملاحظات السلوك لولي الأمر فقط (لا تظهر للطالب)</p>
+    </div>
+
+    <partial name="_TeacherNav" />
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success">@TempData["SuccessMessage"]</div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger">@TempData["ErrorMessage"]</div>
+    }
+
+    <div class="card mb-4 shadow-sm border-warning">
+        <div class="card-header bg-warning text-dark">
+            <strong>إرسال تقرير سلوك لولي أمر الطالب</strong>
+        </div>
+        <div class="card-body">
+            <form asp-action="SendBehavior" method="post" class="row g-3">
+                @Html.AntiForgeryToken()
+                @if (teacherId.HasValue)
+                {
+                    <input type="hidden" name="teacherId" value="@teacherId.Value" />
+                }
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">1. اختر الصف:</label>
+                    <select id="behaviorGradeSelect" class="form-select" required>
+                        <option value="">-- اختر الصف --</option>
+                        @foreach (var g in grades)
+                        {
+                            <option value="@g">@g</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">2. اختر الطالب:</label>
+                    <select id="behaviorStudentSelect" name="studentId" class="form-select" required disabled>
+                        <option value="">-- اختر الصف أولاً --</option>
+                        @foreach (var st in students)
+                        {
+                            var stName = st.StudentNavigation?.FullName ?? $"طالب #{st.StudentId}";
+                            <option value="@st.StudentId" data-grade="@st.GradeLevel">@stName (@st.GradeLevel)</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">نوع السلوك:</label>
+                    <select name="behaviorType" class="form-select" required>
+                        <option value="سلوك إيجابي">سلوك إيجابي</option>
+                        <option value="ملاحظة سلوكية">ملاحظة سلوكية</option>
+                        <option value="سلوك سلبي">سلوك سلبي</option>
+                    </select>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label fw-bold">تفاصيل الملاحظة السلوكية لولي الأمر:</label>
+                    <textarea name="notes" class="form-control" rows="2" placeholder="اكتب ملاحظة السلوك هنا ليطلع عليها ولي الأمر فقط..." required></textarea>
+                </div>
+
+                <div class="col-12">
+                    <button type="submit" class="btn btn-warning text-dark fw-bold">إرسال السلوك لولي الأمر</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-light">
+            <strong>آخر ملاحظات السلوك المرسلة من قبلك</strong>
+        </div>
+        <div class="card-body">
+            @if (recentBehaviors.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>الطالب</th>
+                                <th>النوع</th>
+                                <th>الملاحظة</th>
+                                <th>التاريخ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var b in recentBehaviors)
+                            {
+                                <tr>
+                                    <td>@(b.Student?.StudentNavigation?.FullName ?? $"طالب #{b.StudentId}")</td>
+                                    <td><span class="badge bg-secondary">@b.BehaviorType</span></td>
+                                    <td>@b.Notes</td>
+                                    <td>@b.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <p class="text-muted mb-0">لا توجد ملاحظات سلوك مرسلة حتى الآن.</p>
+            }
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const gradeSelect = document.getElementById('behaviorGradeSelect');
+        const studentSelect = document.getElementById('behaviorStudentSelect');
+        if (!gradeSelect || !studentSelect) return;
+
+        const allOptions = Array.from(studentSelect.querySelectorAll('option[data-grade]'));
+
+        gradeSelect.addEventListener('change', function () {
+            const selectedGrade = this.value;
+            studentSelect.value = '';
+
+            if (!selectedGrade) {
+                studentSelect.disabled = true;
+                studentSelect.innerHTML = '<option value="">-- اختر الصف أولاً --</option>';
+                return;
+            }
+
+            studentSelect.disabled = false;
+            studentSelect.innerHTML = '<option value="">-- اختر الطالب --</option>';
+
+            allOptions
+                .filter(opt => opt.dataset.grade === selectedGrade)
+                .forEach(opt => studentSelect.appendChild(opt.cloneNode(true)));
+        });
+    })();
+</script>

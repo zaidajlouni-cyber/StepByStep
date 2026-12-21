@@ -23,7 +23,6 @@
         <div class="alert alert-danger mb-3">@TempData["ErrorMessage"]</div>
     }
 
-    <!-- فلتر الصف والتاريخ -->
     <div class="card mb-4">
         <div class="card-body">
             <form method="get" asp-action="Index" class="row g-3 align-items-end">
@@ -47,7 +46,6 @@
         </div>
     </div>
 
-    <!-- جدول الطلاب لتسجيل الغياب -->
     @if (studentsList.Any())
     {
         <div class="card">

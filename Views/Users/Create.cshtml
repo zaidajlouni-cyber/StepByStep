@@ -36,7 +36,6 @@
                         </select>
                     </div>
 
-                    <!-- حقول خاصة بالطالب -->
                     <div id="studentFields" class="p-3 mb-3 border rounded bg-light" style="display: none;">
                         <h6 class="fw-bold text-primary mb-3">بيانات الطالب الدراسية</h6>
 
@@ -82,19 +81,16 @@
                         </div>
                     </div>
 
-                    <!-- حقل خاص بولي الأمر -->
                     <div id="parentFields" class="p-3 mb-3 border rounded bg-light" style="display: none;">
                         <label class="form-label">رقم هاتف ولي الأمر</label>
                         <input type="text" name="PhoneNumber" class="form-control" placeholder="مثال: 0790000000" />
                     </div>
 
-                    <!-- حقل خاص بالمعلم -->
                     <div id="teacherFields" class="p-3 mb-3 border rounded bg-light" style="display: none;">
                         <label class="form-label">التخصص الدراسي للمعلم</label>
                         <input type="text" name="Specialization" class="form-control" placeholder="مثال: رياضيات، لغة عربية، علوم..." />
                     </div>
 
-                    <!-- حقل كلمة المرور التفاعلي (مقلاع + نقاط + حلقة نجاح) -->
                     <div class="mb-4" id="sbPasswordSection">
                         <label class="form-label fw-bold">كلمة المرور</label>
                         <div class="sb-pw-wrapper" id="sbPwWrapper">
@@ -117,7 +113,6 @@
     </div>
 </div>
 
-<!-- طبقة التحميل الدائري وتوسع الدائرة الخضراء عند النجاح -->
 <div id="sbSuccessOverlay" class="sb-success-overlay" aria-hidden="true">
     <canvas id="sbSuccessCanvas"></canvas>
 </div>
@@ -314,7 +309,6 @@
                     dip = 42 * (1 - (frame - pullEnd) / (releaseEnd - pullEnd));
                 }
 
-                // رسم الوتر المنشدّ
                 if (frame <= releaseEnd + 4) {
                     tCtx.save();
                     tCtx.beginPath();
@@ -326,7 +320,6 @@
                     tCtx.restore();
                 }
 
-                // رسم النقاط البيضاء المتوهجة التي تنطلق وتخرج
                 for (const orb of orbs) {
                     if (frame <= pullEnd) {
                         orb.y = baseY + dip * 0.85;
@@ -392,7 +385,6 @@
                 if (frame <= ringFrames) {
                     const progress = frame / ringFrames;
 
-                    // حلقة خضراء دائرية
                     sCtx.save();
                     sCtx.beginPath();
                     sCtx.arc(cx, cy, ringRadius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(progress * 1.15, 1));
@@ -401,7 +393,6 @@
                     sCtx.lineCap = "round";
                     sCtx.stroke();
 
-                    // نقاط صغيرة تدور حول الحلقة
                     for (let i = 0; i < dotCount; i++) {
                         const angle = (i / dotCount) * Math.PI * 2 + progress * Math.PI * 1.6;
                         const dx = cx + Math.cos(angle) * (ringRadius - 14);
@@ -413,7 +404,6 @@
                     }
                     sCtx.restore();
                 } else {
-                    // توسع الدائرة الخضراء لكامل الشاشة كما في نهاية الفيديو
                     const eProgress = (frame - ringFrames) / expandFrames;
                     const maxDim = Math.hypot(successCanvas.width, successCanvas.height);
                     const currentR = ringRadius + (maxDim - ringRadius) * (eProgress * eProgress);

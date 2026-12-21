@@ -1,0 +1,66 @@
+﻿@model StepByStep.Models.Parent?
+@{
+    ViewData["Title"] = "تقارير السلوك";
+    var behaviors = ViewBag.Behaviors as List<StepByStep.Models.StudentBehavior> ?? new List<StepByStep.Models.StudentBehavior>();
+}
+
+<div class="container mt-4" dir="rtl" style="text-align: right;">
+    @if (Model == null)
+    {
+        <div class="alert alert-warning">
+            @(ViewBag.ErrorMessage ?? "لا توجد بيانات ولي أمر مرتبطة بهذا الحساب.")
+        </div>
+    }
+    else
+    {
+        <div class="mb-3">
+            <h2 class="mb-1">تقارير السلوك</h2>
+            <p class="text-muted mb-0">ملاحظات خاصة من المعلمين للأبناء (لا تظهر للطالب)</p>
+        </div>
+
+        <partial name="_ParentNav" />
+
+        <div class="card mb-4 border-warning shadow-sm">
+            <div class="card-header bg-warning text-dark">
+                <strong>تقارير السلوك والملاحظات الخاصة من المعلمين</strong>
+            </div>
+            <div class="card-body">
+                @if (behaviors.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>الطالب</th>
+                                    <th>نوع السلوك</th>
+                                    <th>الملاحظة</th>
+                                    <th>المعلم</th>
+                                    <th>التاريخ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var b in behaviors)
+                                {
+                                    string bBadge = b.BehaviorType.Contains("إيجابي") ? "bg-success"
+                                    : b.BehaviorType.Contains("سلبي") ? "bg-danger"
+                                    : "bg-info text-dark";
+                                    <tr>
+                                        <td class="fw-semibold">@(b.Student?.StudentNavigation?.FullName ?? $"#{b.StudentId}")</td>
+                                        <td><span class="badge @bBadge">@b.BehaviorType</span></td>
+                                        <td>@b.Notes</td>
+                                        <td>@(b.Teacher?.TeacherNavigation?.FullName ?? "معلم")</td>
+                                        <td>@b.CreatedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted mb-0">لا توجد تقارير سلوك مسجلة للأبناء حالياً.</p>
+                }
+            </div>
+        </div>
+    }
+</div>
